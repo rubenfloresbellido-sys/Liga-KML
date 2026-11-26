@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Partidos - LA LIGA KML</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@600;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --gold: linear-gradient(135deg, #e2c044 0%, #fbdf7e 45%, #b8860b 100%);
+            --dark: #0f0f0f;
+            --accent: #fbdf7e;
+            --red: #ff4d4d;
+            --yellow: #f1c40f;
+            --grey: #7f8c8d;
+            --green: #2ecc71;
+            --blue: #3498db;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            color: white;
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #06120f;
+            background-image:
+                radial-gradient(ellipse 55% 35% at 12% -5%, rgba(251, 223, 126, 0.20), transparent 70%),
+                radial-gradient(ellipse 55% 35% at 88% -5%, rgba(46, 204, 113, 0.18), transparent 70%),
+                repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 90px, transparent 90px 180px),
+                linear-gradient(180deg, #0b2620 0%, #06120f 55%, #030807 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: "LA LIGA KML 26/27";
+            display: block;
+            text-align: center;
+            padding: 28px 16px 14px;
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: clamp(28px, 5.5vw, 64px);
+            letter-spacing: 4px;
+            line-height: 1;
+            background: linear-gradient(135deg, #e2c044 0%, #fff3b0 45%, #b8860b 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 18px rgba(251, 223, 126, 0.35));
+        }
+
+        .tab-menu {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 12px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 2px solid rgba(251, 223, 126, 0.25);
+            color: #9fb3ad;
+            font-family: 'Bebas Neue';
+            font-size: 22px;
+            padding: 6px 25px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.3s;
+            letter-spacing: 1px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .tab-btn:hover {
+            color: var(--accent);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .tab-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: linear-gradient(135deg, rgba(251, 223, 126, 0.25), rgba(184, 134, 11, 0.15));
+            box-shadow: 0 0 22px rgba(251, 223, 126, 0.25);
+        }
+
+        .contenedor {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 0 20px 40px;
+            box-sizing: border-box;
+        }
+
+        .sub-menu {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .sub-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #444;
+            color: #aaa;
+            padding: 5px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.25s;
+        }
+
+        .sub-btn:hover {
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .sub-btn.active {
+            background: var(--accent);
+            color: #000;
+            border-color: var(--accent);
+            font-weight: bold;
+        }
+
+        .box {
+            background: rgba(10, 28, 23, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(251, 223, 126, 0.18);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .sub-titulo {
+            margin: 0 0 12px 0;
+            color: var(--accent);
+        }
+
+        .jor-titulo {
+            margin: 0 0 12px 0;
+            font-family: 'Bebas Neue';
+            font-size: 28px;
+            letter-spacing: 1px;
+            text-align: center;
+            color: var(--accent);
+        }
+
+        .vacio {
+            text-align: center;
+            color: #888;
+        }
+
+        input,
+        select {
+            padding: 8px;
+            background: #000;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(251, 223, 126, 0.2);
+        }
+
+        select {
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        label {
+            font-size: 11px;
+            color: #aaa;
+            text-transform: uppercase;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        label.check {
+            text-transform: none;
+            font-size: 13px;
+            color: #ccc;
+            margin: 12px 0;
+            cursor: pointer;
+        }
+
+        input[type=checkbox] {
+            width: auto;
+            margin-right: 8px;
+        }
+
+        .form-add {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .form-add input,
+        .form-add select {
+            width: 100%;
+        }
+
+        .fila {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.15s, filter 0.15s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .b-oro {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .b-amarillo {
+            background: var(--yellow);
+            color: #000;
+        }
+
+        .b-gris {
+            background: #444;
+            color: #fff;
+        }
+
+        .partido {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr 28px;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .eq {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: bold;
+            min-width: 0;
+        }
+
+        .eq span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .eq.local {
+            justify-content: flex-end;
+            text-align: right;
+        }
+
+        .eq img {
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+            border-radius: 4px;
+            flex: none;
+        }
+
+        .centro {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-width: 90px;
+        }
+
+        .marcador {
+            font-family: 'Rajdhani';
+            font-weight: 800;
+            font-size: 22px;
+            color: var(--accent);
+        }
+
+        .marcador.pendiente {
+            color: #888;
+            font-size: 16px;
+        }
+
+        input.gol {
+            width: 46px;
+            text-align: center;
+        }
+
+        .nota {
+            color: #888;
+            font-size: 10px;
+        }
+
+        .x {
+            background: var(--red);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(251, 223, 126, 0.4);
+            border-radius: 8px;
+        }
+
+        @media (max-width: 800px) {
+            body::before {
+                letter-spacing: 2px;
+                padding-top: 18px;
+            }
+
+            .tab-btn {
+                font-size: 18px;
+                padding: 5px 16px;
+            }
+
+            .eq img {
+                display: none;
+            }
+
+            .centro {
+                min-width: 70px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="tab-menu">
+        <a class="tab-btn" href="index.html#teams">Equipos y Jugadores</a>
+        <a class="tab-btn" href="index.html#clas">Clasificación General</a>
+        <a class="tab-btn active" href="partidos.html">Partidos</a>
+        <a class="tab-btn" href="index.html#liber">Libertadores</a>
+        <a class="tab-btn" href="index.html#stats">Estadísticas</a>
+    </div>
+
+    <div class="contenedor">
+
+        <div class="box" id="login-box">
+            <h3 class="sub-titulo">Acceso Administrador</h3>
+            <div class="fila">
+                <input type="password" id="pass" placeholder="Introduce la contraseña...">
+                <button class="btn b-oro" onclick="entrarAdmin()">Entrar</button>
+            </div>
+        </div>
+
+        <div class="box" id="admin-box" style="display:none">
+            <h3 class="sub-titulo">Añadir partido</h3>
+            <div class="form-add">
+                <div><label>Jornada</label><input type="number" id="f-jornada" min="1" placeholder="Ej: 14"></div>
+                <div><label>Local</label><select id="f-local"></select></div>
+                <div><label>Visitante</label><select id="f-visit"></select></div>
+                <div><label>Goles local</label><input type="number" id="f-gl" min="0"></div>
+                <div><label>Goles visitante</label><input type="number" id="f-gv" min="0"></div>
+            </div>
+            <label class="check"><input type="checkbox" id="f-suma" checked> Sumar este resultado a la clasificación
+                (PJ, PG, PE, PP, GF, GC y puntos)</label>
+            <div class="fila">
+                <button class="btn b-oro" onclick="anadirPartido()">+ Añadir partido</button>
+                <button class="btn b-amarillo" onclick="exportar()">⬇️ Exportar datos (data.json)</button>
+                <button class="btn b-gris" onclick="salirAdmin()">Cerrar sesión</button>
+            </div>
+        </div>
+
+        <div class="sub-menu">
+            <button class="sub-btn active" id="div-1" onclick="cambiarDivision('1')">Primera División</button>
+            <button class="sub-btn" id="div-2" onclick="cambiarDivision('2')">Segunda División</button>
+        </div>
+
+        <div id="lista"></div>
+    </div>
+
+    <script>
+        var state = { teams: [], partidos: [], isAdmin: false, division: '1' };
+
+        function esc(s) {
+            return String(s === undefined || s === null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function leer(clave, porDefecto) {
+            try {
+                var v = localStorage.getItem(clave);
+                return v === null ? porDefecto : JSON.parse(v);
+            } catch (e) { return porDefecto; }
+        }
+
+        function guardar(clave, valor) {
+            try { localStorage.setItem(clave, JSON.stringify(valor)); }
+            catch (e) { alert('No se pudo guardar: ' + e.message); }
+        }
+
+        function guardarTodo() {
+            guardar('fc25_teams', state.teams);
+            guardar('fc25_partidos', state.partidos);
+        }
+
+        async function cargarJson() {
+            var resp = await fetch('data.json?v=' + Date.now(), { cache: 'no-store' });
+            if (!resp.ok) throw new Error('No se encontró data.json');
+            return await resp.json();
+        }
+
+        async function cargarVisitante() {
+            try {
+                var d = await cargarJson();
+                state.teams = d.teams || [];
+                state.partidos = d.partidos || [];
+            } catch (e) { console.log('No se pudo leer data.json', e); }
+            pintar();
+        }
+
+        function actualizarAdminUI() {
+            document.getElementById('login-box').style.display = state.isAdmin ? 'none' : 'block';
+            document.getElementById('admin-box').style.display = state.isAdmin ? 'block' : 'none';
+        }
+
+        async function entrarAdmin() {
+            var pass = document.getElementById('pass').value;
+            if (pass !== 'admin') { alert('Contraseña incorrecta'); return; }
+            try {
+                var d = await cargarJson();
+                // Primera vez en este navegador: se parte de lo que hay en data.json
+                if (leer('fc25_teams', []).length === 0) {
+                    guardar('fc25_teams', d.teams || []);
+                    guardar('fc25_players', d.players || []);
+                    guardar('fc25_liber_groups', d.liber_groups || []);
+                    guardar('fc25_playoffs', d.playoffs || {});
+                }
+                if (localStorage.getItem('fc25_partidos') === null) {
+                    guardar('fc25_partidos', d.partidos || []);
+                }
+            } catch (e) { console.log('No se pudo leer data.json', e); }
+            state.isAdmin = true;
+            state.teams = leer('fc25_teams', []);
+            state.partidos = leer('fc25_partidos', []);
+            actualizarAdminUI();
+            pintarFormulario();
+            pintar();
+        }
+
+        function salirAdmin() {
+            state.isAdmin = false;
+            document.getElementById('pass').value = '';
+            actualizarAdminUI();
+            cargarVisitante();
+        }
+
+        function cambiarDivision(d) {
+            state.division = d;
+            pintarFormulario();
+            pintar();
+        }
+
+        function equipoPorId(id) {
+            for (var i = 0; i < state.teams.length; i++) {
+                if (state.teams[i].id == id) return state.teams[i];
+            }
+            return null;
+        }
+
+        function buscarPartido(id) {
+            for (var i = 0; i < state.partidos.length; i++) {
+                if (state.partidos[i].id == id) return state.partidos[i];
+            }
+            return null;
+        }
+
+        function jugado(p) {
+            return p.golesL !== '' && p.golesV !== '' &&
+                p.golesL !== undefined && p.golesV !== undefined &&
+                p.golesL !== null && p.golesV !== null;
+        }
+
+        // Suma (signo = 1) o resta (signo = -1) el resultado de un partido a los dos equipos
+        function sumarResultado(p, signo) {
+            if (!p.suma || !jugado(p)) return;
+            var l = equipoPorId(p.local);
+            var v = equipoPorId(p.visitante);
+            if (!l || !v) return;
+            var gl = Number(p.golesL);
+            var gv = Number(p.golesV);
+            aplicar(l, gl, gv, signo);
+            aplicar(v, gv, gl, signo);
+        }
+
+        function aplicar(t, gf, gc, signo) {
+            t.pj = (Number(t.pj) || 0) + signo;
+            t.gf = (Number(t.gf) || 0) + signo * gf;
+            t.gc = (Number(t.gc) || 0) + signo * gc;
+            if (gf > gc) { t.pg = (Number(t.pg) || 0) + signo; }
+            else if (gf < gc) { t.pp = (Number(t.pp) || 0) + signo; }
+            else { t.pe = (Number(t.pe) || 0) + signo; }
+            t.pts = (Number(t.pg) || 0) * 3 + (Number(t.pe) || 0);
+        }
+
+        function anadirPartido() {
+            var jornada = parseInt(document.getElementById('f-jornada').value, 10);
+            var local = document.getElementById('f-local').value;
+            var visit = document.getElementById('f-visit').value;
+            var gl = document.getElementById('f-gl').value;
+            var gv = document.getElementById('f-gv').value;
+            var suma = document.getElementById('f-suma').checked;
+
+            if (!jornada || jornada < 1) { alert('Pon el número de jornada.'); return; }
+            if (!local || !visit) { alert('Elige el equipo local y el visitante.'); return; }
+            if (local === visit) { alert('El local y el visitante no pueden ser el mismo equipo.'); return; }
+            if ((gl === '') !== (gv === '')) {
+                alert('Pon los goles de los dos equipos, o deja los dos vacíos si el partido aún no se ha jugado.');
+                return;
+            }
+
+            var partido = {
+                id: Date.now(),
+                division: state.division,
+                jornada: jornada,
+                local: local,
+                visitante: visit,
+                golesL: gl === '' ? '' : Math.max(0, parseInt(gl, 10) || 0),
+                golesV: gv === '' ? '' : Math.max(0, parseInt(gv, 10) || 0),
+                suma: suma
+            };
+            state.partidos.push(partido);
+            sumarResultado(partido, 1);
+            guardarTodo();
+
+            document.getElementById('f-local').value = '';
+            document.getElementById('f-visit').value = '';
+            document.getElementById('f-gl').value = '';
+            document.getElementById('f-gv').value = '';
+            pintar();
+        }
+
+        function cambiarResultado(id, campo, valor) {
+            if (!state.isAdmin) return;
+            var p = buscarPartido(id);
+            if (!p) return;
+            sumarResultado(p, -1);   // quita lo que había sumado antes
+            p[campo] = valor === '' ? '' : Math.max(0, parseInt(valor, 10) || 0);
+            sumarResultado(p, 1);    // suma el resultado nuevo
+            guardarTodo();
+            pintar();
+        }
+
+        function borrarPartido(id) {
+            if (!state.isAdmin) return;
+            var p = buscarPartido(id);
+            if (!p) return;
+            if (!confirm('¿Borrar este partido? Si ya contaba en la clasificación, se restará.')) return;
+            sumarResultado(p, -1);
+            state.partidos = state.partidos.filter(function (x) { return x.id != id; });
+            guardarTodo();
+            pintar();
+        }
+
+        function exportar() {
+            var datos = {
+                teams: leer('fc25_teams', []),
+                players: leer('fc25_players', []),
+                liber_groups: leer('fc25_liber_groups', []),
+                playoffs: leer('fc25_playoffs', {}),
+                partidos: leer('fc25_partidos', [])
+            };
+            var blob = new Blob([JSON.stringify(datos)], { type: 'application/json' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'data.json';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+        function pintarFormulario() {
+            var eq = state.teams.filter(function (t) { return String(t.division || '1') === state.division; });
+            var op = '<option value="">-- Equipo --</option>';
+            eq.forEach(function (t) { op += '<option value="' + t.id + '">' + esc(t.name) + '</option>'; });
+            document.getElementById('f-local').innerHTML = op;
+            document.getElementById('f-visit').innerHTML = op;
+        }
+
+        function valor(x) {
+            return (x === '' || x === undefined || x === null) ? '' : x;
+        }
+
+        function filaPartido(p) {
+            var l = equipoPorId(p.local);
+            var v = equipoPorId(p.visitante);
+            var nl = l ? l.name : '(equipo borrado)';
+            var nv = v ? v.name : '(equipo borrado)';
+            var logoL = (l && l.logo) ? '<img src="' + l.logo + '">' : '';
+            var logoV = (v && v.logo) ? '<img src="' + v.logo + '">' : '';
+            var centro = '';
+            var borrar = '';
+
+            if (state.isAdmin) {
+                centro = '<input type="number" min="0" class="gol" value="' + valor(p.golesL) + '" onchange="cambiarResultado(' + p.id + ', \'golesL\', this.value)">' +
+                    '<span>-</span>' +
+                    '<input type="number" min="0" class="gol" value="' + valor(p.golesV) + '" onchange="cambiarResultado(' + p.id + ', \'golesV\', this.value)">';
+                if (!p.suma) { centro += '<small class="nota">no suma</small>'; }
+                borrar = '<button class="x" title="Borrar partido" onclick="borrarPartido(' + p.id + ')">×</button>';
+            } else if (jugado(p)) {
+                centro = '<span class="marcador">' + p.golesL + ' - ' + p.golesV + '</span>';
+            } else {
+                centro = '<span class="marcador pendiente">vs</span>';
+            }
+
+            return '<div class="partido">' +
+                '<div class="eq local"><span>' + esc(nl) + '</span>' + logoL + '</div>' +
+                '<div class="centro">' + centro + '</div>' +
+                '<div class="eq">' + logoV + '<span>' + esc(nv) + '</span></div>' +
+                '<div>' + borrar + '</div>' +
+                '</div>';
+        }
+
+        function pintar() {
+            document.getElementById('div-1').classList.toggle('active', state.division === '1');
+            document.getElementById('div-2').classList.toggle('active', state.division === '2');
+
+            var cont = document.getElementById('lista');
+            var lista = state.partidos.filter(function (p) { return String(p.division) === state.division; });
+            if (lista.length === 0) {
+                cont.innerHTML = '<div class="box vacio">Todavía no hay partidos en esta división.</div>';
+                return;
+            }
+
+            var jornadas = {};
+            lista.forEach(function (p) {
+                if (!jornadas[p.jornada]) { jornadas[p.jornada] = []; }
+                jornadas[p.jornada].push(p);
+            });
+            var nums = Object.keys(jornadas).map(Number).sort(function (a, b) { return a - b; });
+
+            var html = '';
+            nums.forEach(function (n) {
+                html += '<div class="box"><h3 class="jor-titulo">Jornada ' + n + '</h3>';
+                jornadas[n].forEach(function (p) { html += filaPartido(p); });
+                html += '</div>';
+            });
+            cont.innerHTML = html;
+        }
+
+        actualizarAdminUI();
+        cargarVisitante();
+        setInterval(function () { if (!state.isAdmin) { cargarVisitante(); } }, 30000);
+    </script>
+</body>
+
+</html>
