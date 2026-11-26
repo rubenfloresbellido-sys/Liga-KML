@@ -2359,9 +2359,9 @@ function sincronizarCrucesDesdeGrupos() {
         })();
     </script>
     <script>
-        // ===== ÚLTIMOS 5 PARTIDOS: apartado añadido (se guarda en cada equipo como t.ult5) =====
+        // ===== ÚLTIMOS 5 PARTIDOS: calculado automáticamente desde state.partidos =====
         (function () {
-            // Cada posición: 'G' = ganó, 'E' = empató, 'P' = perdió, '' = vacío. Izquierda = más antiguo, derecha = más reciente.
+            // 'G' = ganó, 'E' = empató, 'P' = perdió, '' = vacío. Izquierda = más antiguo, derecha = más reciente.
             const SIMBOLO = { G: '✓', E: '−', P: '✕' };
             const CLASE = { G: 'u5-g', E: 'u5-e', P: 'u5-p' };
             const TITULO = { G: 'Ganó', E: 'Empató', P: 'Perdió' };
@@ -2370,6 +2370,48 @@ function sincronizarCrucesDesdeGrupos() {
                 const r = Array.isArray(arr) ? arr.slice(0, 5) : [];
                 while (r.length < 5) r.push('');
                 return r.map(v => (v === 'G' || v === 'E' || v === 'P') ? v : '');
+            }
+
+            function esJugado(p) {
+                return p &&
+                    p.golesL !== '' && p.golesV !== '' &&
+                    p.golesL !== null && p.golesV !== null &&
+                    p.golesL !== undefined && p.golesV !== undefined;
+            }
+
+            // Calcula los últimos 5 resultados del equipo en su división desde state.partidos
+            function ult5DesdePartidos(team) {
+                const partidos = Array.isArray(state.partidos) ? state.partidos : [];
+                if (!team || !partidos.length) return normalizar(team && team.ult5);
+
+                const divEquipo = String(team.division || '1');
+                const delEquipo = partidos
+                    .filter(p => esJugado(p))
+                    .filter(p => String(p.division || divEquipo) === divEquipo)
+                    .filter(p => String(p.local) === String(team.id) || String(p.visitante) === String(team.id))
+                    .sort((a, b) => (Number(a.jornada) || 0) - (Number(b.jornada) || 0) || (Number(a.id) || 0) - (Number(b.id) || 0));
+
+                if (!delEquipo.length) return ['', '', '', '', ''];
+
+                const ultimos = delEquipo.slice(-5).map(p => {
+                    const gl = Number(p.golesL);
+                    const gv = Number(p.golesV);
+                    const esLocal = String(p.local) === String(team.id);
+                    const gf = esLocal ? gl : gv;
+                    const gc = esLocal ? gv : gl;
+                    if (gf > gc) return 'G';
+                    if (gf < gc) return 'P';
+                    return 'E';
+                });
+
+                return normalizar(ultimos);
+            }
+
+            function sincronizarUlt5EnEquipos() {
+                if (!Array.isArray(state.teams)) return;
+                state.teams.forEach(t => {
+                    t.ult5 = ult5DesdePartidos(t);
+                });
             }
 
             // Si hay menos de 5 resultados, los huecos salen vacíos a la derecha; el último resultado lleva un aro
@@ -2408,7 +2450,7 @@ function sincronizarCrucesDesdeGrupos() {
                         const t = equipos[i];
                         const td = document.createElement('td');
                         td.className = 'u5-cell';
-                        td.innerHTML = t ? ult5Html(t.ult5) : '';
+                        td.innerHTML = t ? ult5Html(ult5DesdePartidos(t)) : '';
                         row.appendChild(td);
                     });
                 });
@@ -2447,7 +2489,7 @@ function sincronizarCrucesDesdeGrupos() {
             function rellenarEditor() {
                 if (!state.isAdmin) return;
                 const t = state.teams.find(x => x.id == state.currT);
-                const r = normalizar(t && t.ult5);
+                const r = ult5DesdePartidos(t);
                 for (let i = 0; i < 5; i++) {
                     const s = document.getElementById('u5-sel-' + i);
                     if (s) s.value = r[i];
@@ -2459,8 +2501,10 @@ function sincronizarCrucesDesdeGrupos() {
             // Se "engancha" a las funciones existentes sin modificarlas
             const renderOriginal = window.render;
             window.render = function () {
+                sincronizarUlt5EnEquipos();
                 renderOriginal();
-                decorarClasificacion();   // se actualiza solo con cada cambio de datos
+                decorarClasificacion();
+                rellenarEditor();
             };
 
             const selectTOriginal = window.selectT;
@@ -2469,7 +2513,7 @@ function sincronizarCrucesDesdeGrupos() {
                 rellenarEditor();
             };
 
-            window.__u5 = { ult5Html: ult5Html, ordenar: ordenar, normalizar: normalizar }; // solo para pruebas
+            window.__u5 = { ult5Html: ult5Html, ordenar: ordenar, normalizar: normalizar, ult5DesdePartidos: ult5DesdePartidos };
         })();
     </script>
     <script>
