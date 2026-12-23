@@ -2828,7 +2828,7 @@ var listo=(async function(){
   var cfg={apiKey:"AIzaSyBUTf6x1aEeVyDfRskxaBiPJbydDtRWG4o",authDomain:"liga-kml.firebaseapp.com",projectId:"liga-kml",storageBucket:"liga-kml.firebasestorage.app",messagingSenderId:"355839217074",appId:"1:355839217074:web:7e9519385775d0fba268ab"};
   var app=F.initializeApp(cfg);A=F.getAuth(app);A2=F.getAuth(F.initializeApp(cfg,'altas'));DB=F.getFirestore(app);
   await F.setPersistence(A,F.inMemoryPersistence);await F.setPersistence(A2,F.inMemoryPersistence);
-  F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.coins=d.coins||{};L.mov=d.mov||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);
+  await new Promise(function(ok){F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.datos=d.datos||'';recibe();ok();L.coins=d.coins||{};L.mov=d.mov||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);});
 })();
 listo.catch(fallo);
 function cfgSet(d){return F.setDoc(F.doc(DB,'pub','cfg'),d,{merge:true}).catch(fallo)}
@@ -2843,7 +2843,7 @@ window.entrar=async function(){
   try{cred=await F.signInWithEmailAndPassword(A,correo(u==='admin'?'admin':'e'+t.id+'-'+us.n),c)}catch(e){return alert('Usuario o contraseña incorrectos.')}
   if(u==='admin'){
     var a=window.alert;window.alert=function(){};$('pass-input').value='admin';checkPass();window.alert=a;
-    oyeOfertas(F.collection(DB,'ofertas'));return dentro('admin');
+    oyeOfertas(F.collection(DB,'ofertas'));dentro('admin');return arrancaAdmin();
   }
   var ficha=(await F.getDoc(F.doc(DB,'uids',cred.user.uid))).data();
   if(ficha.cambiar)return modal('<h3>Cambia tu contraseña</h3>'+clave('n1','Nueva (mínimo 6)')+clave('n2','Repítela')+'<button class="kb" onclick="cambiar(\''+t.id+'\')">Guardar contraseña</button>');
@@ -2887,6 +2887,53 @@ window.resolver=async function(i,si){
   try{await b.commit()}catch(e){return fallo(e)}
   if(si){p.teamId=Number(a);await syncPlayer(p);render()}
 };
+// ===== DATOS DE LA LIGA EN LA NUBE (las fotos se quedan en data.json) =====
+var base={teams:{},players:{}}, ultimo=null, visto='', subiendo=false;
+var TABLAS=['teams','players','liber_groups','partidos','playoffs'];
+var baseLista=fetch('data.json?'+Date.now()).then(function(r){return r.json()}).then(function(d){
+  (d.teams||[]).forEach(function(t){base.teams[t.id]=t.logo});(d.players||[]).forEach(function(p){base.players[p.id]=p.img});
+}).catch(function(){});
+function quita(l,campo,tabla){return (l||[]).map(function(o){var c=Object.assign({},o);if(c[campo]===base[tabla][c.id])delete c[campo];return c})}
+function repone(l,campo,tabla){(l||[]).forEach(function(o){if(!(campo in o))o[campo]=base[tabla][o.id]||''})}
+function abreNube(){var d=JSON.parse(L.datos);repone(d.teams,'logo','teams');repone(d.players,'img','players');return d}
+function aplica(){
+  if(!L.datos)return;var d=abreNube();
+  state.teams=d.teams;state.players=d.players;state.partidos=d.partidos||[];state.playoffs=d.playoffs||{};
+  state.liberGroups=(d.liber_groups||[]).sort(function(a,b){return a.name.localeCompare(b.name)});
+  applyPlayoffValues();
+}
+async function recibe(){
+  await baseLista;
+  if(yo==='admin'||!L.datos||L.datos===visto)return;
+  visto=L.datos;aplica();render();if(yo&&tab==='partidos')pinta();
+}
+var carga0=cargarDatosPublicos;
+cargarDatosPublicos=async function(){await carga0();await baseLista;aplica()};
+function empaqueta(){
+  var d={};TABLAS.forEach(function(k){d[k]=leer('fc25_'+k)||(k==='playoffs'?{}:[])});
+  d.teams=quita(d.teams,'logo','teams');d.players=quita(d.players,'img','players');
+  return JSON.stringify(d);
+}
+async function sube(){
+  if(yo!=='admin'||ultimo===null||subiendo)return;
+  var t=empaqueta();if(t===ultimo)return;
+  if(new Blob([t]).size>900000){ultimo=t;return alert('Los datos pesan demasiado para Firebase. No se han subido.')}
+  subiendo=true;
+  try{await F.setDoc(F.doc(DB,'pub','cfg'),{datos:t},{merge:true});ultimo=t}catch(e){ultimo=t;fallo(e)}
+  subiendo=false;
+}
+async function arrancaAdmin(){
+  await baseLista;
+  if(L.datos){
+    var d=abreNube();TABLAS.forEach(function(k){poner('fc25_'+k,d[k]||(k==='playoffs'?{}:[]))});
+    loadLocal();state.partidos=d.partidos||[];applyPlayoffValues();render();ultimo=empaqueta();
+  }else{
+    if(!leer('fc25_partidos'))poner('fc25_partidos',state.partidos||[]);
+    ultimo='';await sube();
+  }
+}
+setInterval(sube,3000);
+document.head.insertAdjacentHTML('beforeend','<style>button[onclick="recargarDesdeJson()"]{display:none!important}</style>');
 document.body.classList.add('fuera');cab();
 })();
 </script>
