@@ -2810,14 +2810,84 @@ function pinta(){
     h=!L.mercado&&yo!=='admin'?'<div class="panel">El mercado está cerrado.</div>':(yo==='admin'?'<p><button class="kb" onclick="abrirM()">'+(L.mercado?'Cerrar':'Abrir')+' mercado</button></p>':'')+'<p><input placeholder="Buscar jugador y pulsar Intro" value="'+esc(q)+'" onchange="pon(\'q\',this.value)"></p><div class="panel"><table><tr>'+['Jugador','Equipo','Pos','GRL','Edad','PJ','G','A','P.I','🟨','🟥','⭐','Precio',''].map(function(a){return '<th>'+a+'</th>'}).join('')+'</tr>'+state.players.filter(function(p){return p.teamId!=yo&&String(p.name).toLowerCase().indexOf(q)>=0}).map(function(p){return '<tr><td>'+[p.name,(T(p.teamId)||{}).name,p.pos,p.rat,p.age,p.pj,p.g,p.a,p.pi,p.ama,p.roj,p.media,p.val].map(esc).join('</td><td>')+'</td><td>'+(yo==='admin'?'':'<button class="kb" onclick="ofertar('+p.id+')">Anotar fichaje</button>')+'</td></tr>'}).join('')+'</table></div>';
   }
   if(tab==='nego'){
-    h='<div class="panel"><h3>Fichajes pendientes</h3><p><input id="cod" placeholder="Pega aquí el código"> <button class="kb" onclick="meter()">Añadir</button></p><table>'+L.of.map(function(c,i){var o=c.split('|'),p=P(o[2]),a=T(o[1]);return p&&a?'<tr><td>'+esc(a.name)+' quiere a '+esc(p.name)+' ('+esc((T(p.teamId)||{}).name)+')</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>':''}).join('')+'</table><h3>Equipos</h3><table>'+state.teams.map(function(e){return '<tr><td>'+esc(e.name)+'</td><td><input value="'+(L.coins[e.id]||0)+'" onchange="coins(\''+e.id+'\',this.value)"> FIFACoins</td><td><button class="kb" onclick="dar(\''+e.id+'\')">'+(L.acc[e.id]?'Cambiar':'Dar')+' contraseña</button></td></tr>'}).join('')+'</table><p><button class="kb" onclick="bajar()">Descargar liga.json</button> <button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
+    h='<div class="panel"><h3>Fichajes pendientes</h3><table>'+L.of.map(function(c,i){var o=c.split('|'),p=P(o[2]),a=T(o[1]);return p&&a?'<tr><td>'+esc(a.name)+' quiere a '+esc(p.name)+' ('+esc((T(p.teamId)||{}).name)+')</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>':''}).join('')+'</table><h3>Equipos</h3><table>'+state.teams.map(function(e){return '<tr><td>'+esc(e.name)+'</td><td><input value="'+(L.coins[e.id]||0)+'" onchange="coins(\''+e.id+'\',this.value)"> FIFACoins</td><td><button class="kb" onclick="dar(\''+e.id+'\')">'+(L.acc[e.id]?'Cambiar':'Dar')+' contraseña</button></td></tr>'}).join('')+'</table><p><button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
   }
   v.innerHTML=h;
 }
 window.addEventListener('storage',function(){if(yo==='admin'){loadLocal();render()}});
+// ===== FIREBASE =====
+var F={}, A, A2, DB, ids=[], escuchas=[];
+L.mov={};L.users={};
+var correo=function(u){return u+'@liga-kml.app'};
+function fallo(e){alert('Firebase: '+(e.code||e.message))}
+function aplicaMov(){state.players.forEach(function(p){if(L.mov[p.id])p.teamId=Number(L.mov[p.id])})}
+var r1=render;render=function(){aplicaMov();r1()};
+var listo=(async function(){
+  var u='https://www.gstatic.com/firebasejs/12.0.0/firebase-';
+  Object.assign(F,await import(u+'app.js'),await import(u+'auth.js'),await import(u+'firestore.js'));
+  var cfg={apiKey:"AIzaSyBUTf6x1aEeVyDfRskxaBiPJbydDtRWG4o",authDomain:"liga-kml.firebaseapp.com",projectId:"liga-kml",storageBucket:"liga-kml.firebasestorage.app",messagingSenderId:"355839217074",appId:"1:355839217074:web:7e9519385775d0fba268ab"};
+  var app=F.initializeApp(cfg);A=F.getAuth(app);A2=F.getAuth(F.initializeApp(cfg,'altas'));DB=F.getFirestore(app);
+  await F.setPersistence(A,F.inMemoryPersistence);await F.setPersistence(A2,F.inMemoryPersistence);
+  F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.coins=d.coins||{};L.mov=d.mov||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);
+})();
+listo.catch(fallo);
+function cfgSet(d){return F.setDoc(F.doc(DB,'pub','cfg'),d,{merge:true}).catch(fallo)}
+save=function(){if(yo&&yo!=='admin')F.setDoc(F.doc(DB,'xi',String(yo)),{xi:Array.from(L.xi[yo]||[],function(v){return v||null}),forma:forma}).catch(fallo)};
+var pon0=window.pon;window.pon=function(k,v){pon0(k,v);if(k==='forma')save()};
+function oyeOfertas(q){escuchas.push(F.onSnapshot(q,function(s){ids=[];L.of=[];s.forEach(function(d){var o=d.data();ids.push(d.id);L.of.push('KML|'+o.team+'|'+o.player+'|'+o.precio)});if(tab==='nego')pinta()},fallo))}
+window.entrar=async function(){
+  var u=$('u').value.trim().toLowerCase(),c=$('c').value;if(!u||!c)return alert('Escribe usuario y contraseña.');
+  await listo;
+  var t=state.teams.find(function(x){return x.name.trim().toLowerCase()===u}), us=t&&L.users[t.id], cred;
+  if(u!=='admin'&&!us)return alert('Usuario o contraseña incorrectos.');
+  try{cred=await F.signInWithEmailAndPassword(A,correo(u==='admin'?'admin':'e'+t.id+'-'+us.n),c)}catch(e){return alert('Usuario o contraseña incorrectos.')}
+  if(u==='admin'){
+    var a=window.alert;window.alert=function(){};$('pass-input').value='admin';checkPass();window.alert=a;
+    oyeOfertas(F.collection(DB,'ofertas'));return dentro('admin');
+  }
+  var ficha=(await F.getDoc(F.doc(DB,'uids',cred.user.uid))).data();
+  if(ficha.cambiar)return modal('<h3>Cambia tu contraseña</h3>'+clave('n1','Nueva (mínimo 6)')+clave('n2','Repítela')+'<button class="kb" onclick="cambiar(\''+t.id+'\')">Guardar contraseña</button>');
+  abre(t.id);
+};
+async function abre(id){
+  var x=(await F.getDoc(F.doc(DB,'xi',String(id)))).data();if(x){L.xi[id]=x.xi;forma=x.forma||forma}
+  dentro(Number(id));
+}
+window.cambiar=async function(id){
+  var a=$('n1').value;if(a.length<6||a!==$('n2').value)return alert('Mínimo 6 caracteres y las dos iguales.');
+  try{await F.updatePassword(A.currentUser,a);await F.updateDoc(F.doc(DB,'uids',A.currentUser.uid),{cambiar:false})}catch(e){return fallo(e)}
+  abre(id);
+};
+window.dar=async function(id){
+  var c=prompt('Contraseña inicial (mínimo 6):');if(!c||c.length<6)return;
+  var old=L.users[id], n=old?old.n+1:1;
+  try{
+    var cred=await F.createUserWithEmailAndPassword(A2,correo('e'+id+'-'+n),c);
+    await F.setDoc(F.doc(DB,'uids',cred.user.uid),{team:String(id),cambiar:true});
+    if(old)await F.deleteDoc(F.doc(DB,'uids',old.uid));
+    var m={};m[id]={n:n,uid:cred.user.uid};await cfgSet({users:m});alert('Contraseña creada.');
+  }catch(e){fallo(e)}
+};
+window.coins=function(id,v){var m={};m[id]=Math.max(0,num(v));cfgSet({coins:m})};
+window.abrirM=function(){cfgSet({mercado:!L.mercado})};
+window.ofertar=async function(id){
+  var p=P(id), c=prompt('¿Cuánto ofreces por '+p.name+'?',num(p.val));if(c===null)return;c=num(c);
+  if(c>(L.coins[yo]||0))return alert('No tienes tantos FIFACoins.');
+  try{await F.addDoc(F.collection(DB,'ofertas'),{team:String(yo),player:id,precio:c});alert('Fichaje anotado. El administrador lo revisará.')}catch(e){fallo(e)}
+};
+window.resolver=async function(i,si){
+  var o=L.of[i].split('|'), b=F.writeBatch(DB);
+  if(si){
+    var p=P(o[2]),c=num($('pr'+i).value),a=o[1],de=p.teamId,m={},mv={};
+    if((L.coins[a]||0)<c)return alert('El comprador no tiene dinero suficiente.');
+    m[a]=L.coins[a]-c;m[de]=(L.coins[de]||0)+c;mv[p.id]=a;
+    b.set(F.doc(DB,'pub','cfg'),{coins:m,mov:mv},{merge:true});
+  }
+  b.delete(F.doc(DB,'ofertas',ids[i]));
+  try{await b.commit()}catch(e){return fallo(e)}
+  if(si){p.teamId=Number(a);await syncPlayer(p);render()}
+};
 document.body.classList.add('fuera');cab();
-(async function(){var r=null;try{var a=await fetch('liga.json?'+Date.now());if(a.ok)r=await a.json()}catch(e){}
-var l=leer('kml_liga');L=Object.assign(L,l&&(!r||l.v>=r.v)?l:r||{});if(!L.of)L.of=[]})();
 })();
 </script>
 <style>.grupo-pos{grid-column:1/-1;width:100%;flex-basis:100%;text-align:center;font:28px 'Bebas Neue',sans-serif;color:var(--accent);border-bottom:1px solid #444;margin:10px 0 0}</style>
