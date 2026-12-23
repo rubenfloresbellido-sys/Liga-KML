@@ -2949,6 +2949,54 @@ async function verXi(){
   var filas=[6,6,4].map(function(c){var f='';for(var i=0;i<c;i++)f+=hueco(n++);return f}).reverse();
   $('vx').innerHTML='<p><select onchange="otroXi(this.value)">'+state.teams.map(function(t){return '<option value="'+t.id+'"'+(t.id==id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+'</select> '+(x.filter(Boolean).length)+'/11 jugadores</p><div class="campo">'+filas.concat(hueco(0)).map(function(f){return '<div class="fl">'+f+'</div>'}).join('')+'</div>';
 }
+// ===== FORMACIONES Y SUPLENTES =====
+// d=defensa, m=mediocentro defensivo, c=medio, a=mediapunta, s=delantero (w = abierto)
+var FORMAS={'3-4-2-1':'d3 c4 a2 s1','4-1-4-1':'d4 m1 c4 s1','4-2-3-1 cerrado':'d4 m2 a3 s1','4-2-3-1 abierto':'d4 m2 a3w s1',
+'4-5-1 ofensivo':'d4 m1 c2w a2 s1','4-5-1 en línea':'d4 c5 s1','4-3-2-1':'d4 c3 a2 s1','4-4-1-1 mediocampo':'d4 c4 a1 s1',
+'4-4-2 contención':'d4 m2 c2w s2','4-4-2 en línea':'d4 c4 s2','4-1-2-1-2 cerrado':'d4 m1 c2 a1 s2','4-1-2-1-2 abierto':'d4 m1 c2w a1 s2',
+'4-2-2-2':'d4 m2 a2w s2','4-3-1-2':'d4 c3 a1 s2','4-1-3-2':'d4 m1 c3 s2','4-3-3 ofensivo':'d4 c2 a1 s3','4-3-3 defensivo':'d4 m1 c2 s3',
+'4-3-3 contención':'d4 m2 c1 s3','4-3-3 en línea':'d4 c3 s3','4-2-1-3':'d4 m2 a1 s3','4-2-4':'d4 c2 s4','5-4-1 en línea':'d5 c4 s1',
+'5-2-1-2':'d5 c2 a1 s2','5-3-2 contención':'d5 m1 c2 s2','5-2-3':'d5 c2 s3','3-1-4-2':'d3 m1 c4 s2','3-4-1-2':'d3 c4 a1 s2',
+'3-5-2':'d3 m2 c2w a1 s2','3-4-3 en línea':'d3 c4 s3'};
+var XS={'1':[50],'2':[36,64],'2w':[14,86],'3':[28,50,72],'3w':[14,50,86],'4':[12,37,63,88],'5':[10,30,50,70,90]};
+var YS={s:8,a:112,c:216,m:320,d:424};
+function sitios(f){
+  var r=[[50,528]];
+  FORMAS[f].split(' ').forEach(function(t){var k=t.slice(1);if(t==='s3')k='3w';XS[k].forEach(function(x){r.push([x,YS[t[0]]])})});
+  return r;
+}
+function buena(f){return FORMAS[f]?f:'4-3-3 en línea'}
+function ficha(x,i,id,edita,clase,estilo,vacio){
+  var p=x[i]&&P(x[i]);if(p&&p.teamId!=id)p=null;
+  return '<div class="mini'+clase+(p?'':' vacio')+'" style="'+estilo+'"'+(edita?' onclick="hueco('+i+')"':'')+'>'+(p?mini(p)+(edita?'<u onclick="quita('+i+',event)">×</u>':''):'<br><br>'+vacio)+'</div>';
+}
+function dibujaCampo(x,f,id,edita){
+  var campo=sitios(f).map(function(s,i){return ficha(x,i,id,edita,'','left:'+s[0]+'%;top:'+s[1]+'px',i?'Libre':'Portero')}).join('');
+  var sup='';for(var i=11;i<18;i++)sup+=ficha(x,i,id,edita,'','','Suplente');
+  return '<div class="cancha">'+campo+'</div><h3>Suplentes</h3><div class="suplentes">'+sup+'</div>';
+}
+window.hueco=function(i){
+  var x=L.xi[yo]=L.xi[yo]||[];
+  if(sel===null)return;var p=P(sel);
+  if(i<11&&(i===0)!==(linea(p)===0))return alert('En la portería solo va un portero, y en el campo no puede haber porteros.');
+  for(var k=0;k<x.length;k++)if(x[k]==sel)x[k]=null;
+  x[i]=sel;sel=null;save();pinta();
+};
+function dibuja(){
+  var x=L.xi[yo]||[];forma=buena(forma);
+  var banco=state.players.filter(function(p){return p.teamId==yo&&x.indexOf(p.id)<0&&(filtro<0||linea(p)===filtro)}).map(function(p){return '<div class="mini'+(sel===p.id?' sel':'')+'" onclick="coge('+p.id+')">'+mini(p)+'</div>'}).join('');
+  $('vx').innerHTML='<p>Formación: <select onchange="pon(\'forma\',this.value)">'+opc(Object.keys(FORMAS).map(function(f){return [f,f]}),forma)+'</select> <button class="kb" onclick="vaciar()">Vaciar alineación</button> Pulsa un jugador y después su hueco.</p><div class="dos"><div style="flex:2">'+dibujaCampo(x,forma,yo,true)+'</div><div class="panel"><p>'+['TODOS','PT','DF','MD','DL'].map(function(n,i){return '<button class="kb" onclick="pon(\'filtro\','+(i-1)+')">'+n+'</button> '}).join('')+'</p><div class="banco">'+banco+'</div></div></div>';
+}
+var pinta1=pinta;pinta=function(){if(tab==='alin'&&yo!=='admin')dibuja();else pinta1()};
+verXi=async function(){
+  if(!veo&&state.teams[0])veo=state.teams[0].id;
+  var id=veo,d;
+  try{d=(await F.getDoc(F.doc(DB,'xi',String(id)))).data()||{}}catch(e){return fallo(e)}
+  if(tab!=='alin'||veo!==id)return;
+  var f=buena(d.forma);
+  $('vx').innerHTML='<p><select onchange="otroXi(this.value)">'+state.teams.map(function(t){return '<option value="'+t.id+'"'+(t.id==id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+'</select> Formación: <b>'+f+'</b></p>'+dibujaCampo(d.xi||[],f,id,false);
+};
+document.head.insertAdjacentHTML('beforeend','<style>.cancha{position:relative;height:640px;background:repeating-linear-gradient(#2f7d32 0 64px,#388e3c 64px 128px);border-radius:12px}.cancha .mini{position:absolute;transform:translateX(-50%);width:17%;max-width:92px;min-height:96px}.cancha .mini img{height:50px;max-width:100%}.cancha .mini img.esc,.cancha .mini div:nth-of-type(2){display:none}.suplentes{display:flex;flex-wrap:wrap;gap:8px}</style>');
 document.body.classList.add('fuera');cab();
 })();
 </script>
