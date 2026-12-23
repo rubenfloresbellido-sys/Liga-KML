@@ -2820,6 +2820,29 @@ document.body.classList.add('fuera');cab();
 var l=leer('kml_liga');L=Object.assign(L,l&&(!r||l.v>=r.v)?l:r||{});if(!L.of)L.of=[]})();
 })();
 </script>
+<style>.grupo-pos{grid-column:1/-1;width:100%;flex-basis:100%;text-align:center;font:28px 'Bebas Neue',sans-serif;color:var(--accent);border-bottom:1px solid #444;margin:10px 0 0}</style>
+<script>
+(function(){
+  var grid=document.getElementById('grid'), obs=new MutationObserver(ordenar);
+  function linea(c){var e=c.querySelector('.pos-val'),x=e?e.textContent.trim().toUpperCase():'';
+    return x==='POR'?0:/^(DFC|DF|LD|LI|CAD|CAI)$/.test(x)?1:/^(DC|ED|EI|SD|DEL)$/.test(x)?3:2}
+  function ordenar(){
+    obs.disconnect();
+    grid.querySelectorAll('.grupo-pos').forEach(function(h){h.remove()});
+    var con=[],sin=[];
+    Array.from(grid.children).forEach(function(c){(c.querySelector('.pos-val')?con:sin).push(c)});
+    ['Porteros','Defensas','Mediocentros','Delanteros'].forEach(function(n,i){
+      var g=con.filter(function(c){return linea(c)===i});
+      if(!g.length)return;
+      var h=document.createElement('h3');h.className='grupo-pos';h.textContent=n;grid.appendChild(h);
+      g.forEach(function(c){grid.appendChild(c)});
+    });
+    sin.forEach(function(c){grid.appendChild(c)});
+    obs.observe(grid,{childList:true});
+  }
+  ordenar();
+})();
+</script>
 </body>
 
 </html>
