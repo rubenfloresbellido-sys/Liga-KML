@@ -1146,6 +1146,7 @@
             margin-left: 8px;
         }
     </style>
+<style>.fl .mini{flex:1;min-width:0;max-width:92px}.fl .mini img{max-width:100%}</style>
 </head>
 
 <body>
@@ -2675,7 +2676,7 @@ function fmt(n){return Number(n||0).toLocaleString('es')}
 document.body.insertAdjacentHTML('afterbegin','<div id="top"></div><div id="hero">La Liga KML</div><div id="modal"><div></div></div>');
 document.querySelector('.main-content').insertAdjacentHTML('beforeend','<div id="vx"></div>');
 document.querySelector('.tab-menu').innerHTML=[['teams','Plantilla'],['alin','Alineación'],['partidos','Partidos'],['clas','Clasificación'],['liber','Copa'],['otras','Otras'],['stats','Estadísticas'],['mercado','Mercado'],['nego','Negociaciones']].map(function(x){
-  var c=x[0]==='nego'?' solo-admin':(x[0]==='alin'||x[0]==='otras')?' solo-coach':'';
+  var c=x[0]==='nego'?' solo-admin':x[0]==='otras'?' solo-coach':'';
   return '<button class="tab-btn'+c+'" data-t="'+x[0]+'" id="btn-tab-'+x[0]+'">'+x[1]+'</button>'}).join('');
 document.querySelector('.tab-menu').onclick=function(e){var t=e.target.dataset.t;if(t)ir(t)};
 $('view-libertadores').insertAdjacentHTML('afterbegin','<select id="copa-sel"></select>');
@@ -2766,6 +2767,7 @@ window.hueco=function(i){
   var x=L.xi[yo]=L.xi[yo]||[];
   if(sel===null)return;var p=P(sel);
   if((i===0)!==(linea(p)===0))return alert('Los porteros solo van en la portería, y en la portería solo porteros.');
+  if(!x[i]&&x.indexOf(sel)<0&&x.filter(Boolean).length>=11)return alert('Ya tienes 11 jugadores. Quita uno primero.');
   x.forEach(function(v,k){if(v==sel)x[k]=null});x[i]=sel;sel=null;save();pinta();
 };
 window.quita=function(i,e){e.stopPropagation();L.xi[yo][i]=null;save();pinta()};
@@ -2794,9 +2796,9 @@ window.bajar=function(){L.v=Date.now();save();var a=document.createElement('a');
 function pinta(){
   var v=$('vx'),t=T(yo)||{},h='';
   if(tab==='alin'&&t.id){
-    var x=L.xi[yo]||[],n=1,filas=forma.split('-').map(Number).map(function(c){var s='';for(var i=0;i<c;i++)s+=slot(n++);return s}).reverse();
+    var x=L.xi[yo]||[],n=1,filas=[6,6,4].map(function(c){var s='';for(var i=0;i<c;i++)s+=slot(n++);return s}).reverse();
     function slot(i){var p=x[i]&&P(x[i]);if(p&&p.teamId!=yo)p=null;return '<div class="mini'+(p?'':' vacio')+'" onclick="hueco('+i+')">'+(p?mini(p)+'<u onclick="quita('+i+',event)">×</u>':'<br><br>'+(i?'Libre':'Portero'))+'</div>'}
-    h='<p><select onchange="pon(\'forma\',this.value)">'+opc(['4-3-3','3-4-3','4-4-2','3-5-2','4-5-1','5-3-2','5-4-1'].map(function(f){return [f,f]}),forma)+'</select> <button class="kb" onclick="vaciar()">Vaciar alineación</button> Pulsa un jugador y después su hueco.</p><div class="dos"><div class="campo">'+filas.concat(slot(0)).map(function(f){return '<div class="fl">'+f+'</div>'}).join('')+'</div><div class="panel"><p>'+['TODOS','PT','DF','MD','DL'].map(function(n,i){return '<button class="kb" onclick="pon(\'filtro\','+(i-1)+')">'+n+'</button> '}).join('')+'</p><div class="banco">'+state.players.filter(function(p){return p.teamId==yo&&x.indexOf(p.id)<0&&(filtro<0||linea(p)===filtro)}).map(function(p){return '<div class="mini'+(sel===p.id?' sel':'')+'" onclick="coge('+p.id+')">'+mini(p)+'</div>'}).join('')+'</div></div></div>';
+    var en=function(a,b){return x.slice(a,b).filter(Boolean).length};h='<p><b>'+en(1,7)+'-'+en(7,13)+'-'+en(13,17)+'</b> ('+en(0,17)+'/11) <button class="kb" onclick="vaciar()">Vaciar alineación</button> Pulsa un jugador y después su hueco.</p><div class="dos"><div class="campo">'+filas.concat(slot(0)).map(function(f){return '<div class="fl">'+f+'</div>'}).join('')+'</div><div class="panel"><p>'+['TODOS','PT','DF','MD','DL'].map(function(n,i){return '<button class="kb" onclick="pon(\'filtro\','+(i-1)+')">'+n+'</button> '}).join('')+'</p><div class="banco">'+state.players.filter(function(p){return p.teamId==yo&&x.indexOf(p.id)<0&&(filtro<0||linea(p)===filtro)}).map(function(p){return '<div class="mini'+(sel===p.id?' sel':'')+'" onclick="coge('+p.id+')">'+mini(p)+'</div>'}).join('')+'</div></div></div>';
   }
   if(tab==='partidos'){
     var l=lista().filter(function(p){return (est==='todos'||(p.l.id==yo||p.v.id==yo))&&(fp==='todos'||(fp==='liga'||fp==='copa'?p.comp===fp:fp==='pend'?!hecho(p):hecho(p)))});
@@ -2934,6 +2936,19 @@ async function arrancaAdmin(){
 }
 setInterval(sube,3000);
 document.head.insertAdjacentHTML('beforeend','<style>button[onclick="recargarDesdeJson()"]{display:none!important}</style>');
+// ===== EL ADMIN VE (SIN EDITAR) LA ALINEACIÓN DE CADA EQUIPO =====
+var veo=null, pinta0=pinta;
+pinta=function(){if(yo==='admin'&&tab==='alin')verXi();else pinta0()};
+window.otroXi=function(id){veo=Number(id);verXi()};
+async function verXi(){
+  if(!veo&&state.teams[0])veo=state.teams[0].id;
+  var id=veo, x=[];
+  try{var d=(await F.getDoc(F.doc(DB,'xi',String(id)))).data();if(d)x=d.xi}catch(e){return fallo(e)}
+  if(tab!=='alin'||veo!==id)return;
+  var n=1, hueco=function(i){var p=x[i]&&P(x[i]);if(p&&p.teamId!=id)p=null;return '<div class="mini'+(p?'':' vacio')+'">'+(p?mini(p):'<br><br>'+(i?'Libre':'Portero'))+'</div>'};
+  var filas=[6,6,4].map(function(c){var f='';for(var i=0;i<c;i++)f+=hueco(n++);return f}).reverse();
+  $('vx').innerHTML='<p><select onchange="otroXi(this.value)">'+state.teams.map(function(t){return '<option value="'+t.id+'"'+(t.id==id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+'</select> '+(x.filter(Boolean).length)+'/11 jugadores</p><div class="campo">'+filas.concat(hueco(0)).map(function(f){return '<div class="fl">'+f+'</div>'}).join('')+'</div>';
+}
 document.body.classList.add('fuera');cab();
 })();
 </script>
