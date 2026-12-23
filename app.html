@@ -22,6 +22,28 @@ button{background:#087ea4;color:#fff;border:0;cursor:pointer;font-weight:bold}
 .linea{display:flex;justify-content:space-around;gap:4px;margin:14px 0;flex-wrap:wrap}
 .linea select{max-width:150px}
 img{width:44px;height:44px;object-fit:contain}
+.grupo{text-align:center;color:#666}
+.cartas{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.carta{border:1px solid #bbb;background:#eee}
+.carta h4{margin:0;padding:7px 10px;color:#fff;background:var(--c);display:flex;justify-content:space-between;font:18px Arvo,serif;text-transform:uppercase}
+.cuerpo{display:flex;background:linear-gradient(115deg,var(--c) 30%,#eee 30.3%)}
+.cara{width:88px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.cara img.foto{width:84px;height:100px;object-fit:cover;object-position:top}
+.datos{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font-size:12px;color:#888;padding:5px}
+.datos b{display:block;font-size:16px;color:#333;margin:2px 0 6px}
+.titulo{display:flex;align-items:center;gap:14px;text-transform:uppercase;color:#666}
+.titulo:before,.titulo:after{content:"";flex:1;border-top:2px solid #bbb}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.carta{background:var(--c);border:1px solid #aaa}
+.c0{--c:#dca320}.c1{--c:#3d86c6}.c2{--c:#3f9b52}.c3{--c:#c4453c}
+.carta header{background:none;justify-content:space-between;flex-wrap:nowrap;padding:7px 10px;font:700 15px Arvo,serif;text-transform:uppercase}
+.cuerpo{display:flex}
+.foto{width:92px;position:relative;display:flex;align-items:flex-end}
+.foto .cara{width:92px;height:105px}
+.foto .escudo{position:absolute;top:0;right:-4px;width:34px;height:34px}
+.datos{flex:1;background:linear-gradient(#f7f7f7,#d8d8d8);text-align:center;color:#333}
+.fila{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 0;border-bottom:1px solid #ccc}
+.fila small{display:block;color:#777;font-size:11px}
 </style>
 </head>
 <body>
@@ -90,6 +112,40 @@ function grupo(g){
   tabla(['Local','Resultado','Visitante'],(g.matches||[]).map(function(m){return [esc(m.local),m.golesL===''?'Pendiente':esc(m.golesL+' - '+m.golesV),esc(m.visitante)]}));
 }
 
+function cuadro(m){var n=parseFloat(String(m).replace(',','.'));if(isNaN(n))return '';return '<span style="display:inline-block;width:10px;height:10px;margin-right:3px;background:'+(n<5?'#d33':n<=6?'#f39c12':n<=7?'#2a9d3f':n<9?'#19c3d6':'#123a8c')+'"></span>'}
+function dato(t,v){return '<div>'+t+'<b>'+(v===''||v==null?'-':v)+'</b></div>'}
+function cartas(id){
+  var crest=equipo(id).logo, lineas=[['Porteros','#d9a122',/^(POR|PT)/],['Defensas','#3f87c5',/^(DF|DEF|LD|LI|CAD|CAI)/],['Centrocampistas','#3a9a55',/^(MC|MD|MI|MED|CC)/],['Delanteros','#c2453d',/./]];
+  var g=[[],[],[],[]];
+  plantilla(id).forEach(function(p){var pos=String(p.pos).toUpperCase().trim();g[lineas.findIndex(function(l){return l[2].test(pos)})].push(p)});
+  return g.map(function(js,i){if(!js.length)return '';return '<h3 class="grupo">'+lineas[i][0]+'</h3><div class="cartas">'+js.map(function(p){
+    return '<div class="carta" style="--c:'+lineas[i][1]+'"><h4><span>'+esc(p.name)+'</span><span>'+esc(p.pos)+'</span></h4><div class="cuerpo"><div class="cara">'+(crest?'<img src="'+esc(crest)+'" alt="">':'')+(p.img?'<img class="foto" src="'+esc(p.img)+'" alt="">':'<div style="height:100px"></div>')+'</div><div class="datos">'+
+    dato('Valor',esc(p.val))+dato('Media',esc(p.rat))+dato('Edad',esc(p.age))+dato('PJ',esc(p.pj||0))+dato('Goles',esc(p.g||0))+dato('Asist.',esc(p.a||0))+
+    dato('Amarillas','🟨 '+esc(p.ama||0))+dato('Rojas','🟥 '+esc(p.roj||0))+(i===0?dato('Imbatidas',esc(p.pi||0)):dato('Nota',cuadro(p.media)+esc(p.media)))+'</div></div></div>'}).join('')+'</div>'}).join('')||'<p>Este equipo no tiene jugadores.</p>';
+}
+
+function linea(p){
+  var x=String(p.pos||'').trim().toUpperCase();
+  if(x==='POR')return 0;
+  if(['DFC','DF','LD','LI','CAD','CAI'].indexOf(x)>=0)return 1;
+  if(['DC','ED','EI','SD','DEL'].indexOf(x)>=0)return 3;
+  return 2;
+}
+function dato(n,v){return '<div><small>'+n+'</small><b>'+esc(v===undefined||v===''?'-':v)+'</b></div>'}
+function carta(p,t){
+  var l=linea(p);
+  return '<article class="carta c'+l+'"><header><span>'+esc(p.name)+'</span><span>'+esc(p.pos)+'</span></header><div class="cuerpo">'+
+  '<div class="foto">'+(p.img?'<img class="cara" src="'+esc(p.img)+'" alt="" onerror="this.remove()">':'')+(t.logo?'<img class="escudo" src="'+esc(t.logo)+'" alt="">':'')+'</div>'+
+  '<div class="datos"><div class="fila">'+dato('Media',p.rat)+dato('Valor',p.val)+dato('Edad',p.age)+'</div>'+
+  '<div class="fila">'+dato('PJ',p.pj||0)+(l===0?dato('Imbatidas',p.pi||0):dato('Goles',p.g||0))+dato('Asist.',p.a||0)+'</div>'+
+  '<div class="fila">'+dato('🟨',p.ama||0)+dato('🟥',p.roj||0)+dato('⭐',p.media)+'</div></div></div></article>';
+}
+function cartas(lista,t){
+  return ['Porteros','Defensas','Centrocampistas','Delanteros'].map(function(n,i){
+    var g=lista.filter(function(p){return linea(p)===i});
+    return g.length?'<h3 class="titulo">'+n+'</h3><div class="rejilla">'+g.map(function(p){return carta(p,t)}).join('')+'</div>':'';
+  }).join('')||'<p>Este equipo no tiene jugadores.</p>';
+}
 function pintar(){
   var t=equipo(ver), div=String(t.division||1), adm=yo==='master';
   var tabs=['Plantilla','Alineación','Partidos','Liga','Copa','Otras','Mercado'];if(adm)tabs.push('Admin');
@@ -97,7 +153,7 @@ function pintar(){
    (adm?'<select onchange="elegir(this.value)">'+D.teams.map(function(x){return '<option value="'+x.id+'"'+(x.id==ver?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select>':'')+'<button onclick="login()">Cerrar sesión</button>';
   $('menu').innerHTML=tabs.map(function(n){return '<button class="'+(n===tab?'on':'')+'" onclick="ir(\''+n+'\')">'+n+'</button>'}).join('');
   var h='', grupos=D.liber_groups||[], mio=function(g){return g.teams_data.some(function(x){return x.name===t.name})};
-  if(tab==='Plantilla')h=tabla(['Jugador','Pos','Media','Edad','Valor','PJ','Goles','Asist.','Am.'],plantilla(ver).map(function(p){return [p.name,p.pos,p.rat,p.age,p.val,p.pj,p.g,p.a,p.ama].map(esc)}));
+  if(tab==='Plantilla')h=cartas(plantilla(ver),t);
   if(tab==='Alineación'){
     var xi=L.xi[ver]||[], n=0;
     h='<div class="campo">'+[3,3,4,1].map(function(c){var s='';for(var i=0;i<c;i++,n++){s+='<select onchange="alinear('+n+',this.value)"><option value="">Libre</option>'+plantilla(ver).map(function(p){return '<option value="'+p.id+'"'+(xi[n]==p.id?' selected':'')+'>'+esc(p.pos+' '+p.name)+'</option>'}).join('')+'</select>'}return '<div class="linea">'+s+'</div>'}).join('')+'</div>';
