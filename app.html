@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Liga KML · Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Arial,sans-serif;color:#333;background:linear-gradient(#17607a,#2b2f31 420px) #2b2f31;min-height:100vh}
+h1,h2,h3,nav button{font-family:Arvo,serif}
+header{background:#262626;color:#fff;padding:10px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}
+nav{background:#111c22;display:flex;flex-wrap:wrap;justify-content:center}
+nav button{background:none;color:#fff;border:0;border-bottom:4px solid transparent;border-radius:0;padding:14px}
+nav button.on{border-color:#35c0cf;background:#1b4b5c}
+main{max-width:900px;margin:20px auto;background:#e8e8e8;padding:18px;border-radius:6px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#fff;margin-bottom:16px}
+td,th{padding:7px;border-bottom:1px solid #ddd;text-align:left}
+input,select,button{font:inherit;padding:9px;border-radius:4px;border:1px solid #999}
+button{background:#087ea4;color:#fff;border:0;cursor:pointer;font-weight:bold}
+.caja{max-width:320px;margin:auto;display:grid;gap:10px}
+.campo{background:repeating-linear-gradient(#3b8a3f 0 50px,#449a48 50px 100px);padding:14px;border-radius:6px}
+.linea{display:flex;justify-content:space-around;gap:4px;margin:14px 0;flex-wrap:wrap}
+.linea select{max-width:150px}
+img{width:44px;height:44px;object-fit:contain}
+</style>
+</head>
+<body>
+<header id="top"><h2>La Liga KML</h2></header>
+<nav id="menu"></nav>
+<main id="v">Cargando…</main>
+<script>
+var D=null, L=null, yo=null, ver=null, tab='Plantilla';
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function leer(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function poner(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert('No se pudo guardar en este navegador.')}}
+function guardar(){poner('kml_liga',L)}
+async function hash(t){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')}
+function equipo(id){return D.teams.find(function(t){return t.id==id})}
+function dueno(p){return L.mov[p.id]||p.teamId}
+function plantilla(id){return D.players.filter(function(p){return dueno(p)==id})}
+function precio(p){return Number(String(p.val||'').replace(/[^0-9]/g,''))||Number(p.rat)||1}
+function coins(id){return Number(L.coins[id])||0}
+
+async function inicio(){
+  var r=null;
+  try{var a=await fetch('liga.json?'+Date.now());if(a.ok)r=await a.json()}catch(e){}
+  var l=leer('kml_liga');
+  L=(l&&(!r||l.v>=r.v))?l:(r||{v:1,master:'',acc:{},coins:{},xi:{},mov:{},mercado:false});
+  try{var d=await fetch('data.json?'+Date.now());if(!d.ok)throw 0;D=await d.json();login()}
+  catch(e){$('v').innerHTML='<p>No encuentro data.json. Elígelo:</p><input type="file" accept=".json" onchange="cargar(this)">'}
+}
+async function cargar(i){D=JSON.parse(await i.files[0].text());login()}
+
+function login(){
+  yo=null;$('menu').innerHTML='';$('top').innerHTML='<h2>La Liga KML</h2>';
+  $('v').innerHTML='<div class="caja"><h2>Iniciar sesión</h2><select id="u"><option value="master">Administrador (llave maestra)</option>'+
+  D.teams.map(function(t){return '<option value="'+t.id+'">'+esc(t.name)+'</option>'}).join('')+
+  '</select><input type="password" id="c" placeholder="Contraseña"><button onclick="entrar()">Entrar</button></div>';
+}
+async function entrar(){
+  var u=$('u').value,c=$('c').value;if(!c)return alert('Escribe la contraseña.');
+  if(u==='master'){
+    var h=await hash('master'+c);
+    if(!L.master){if(!confirm('Primera vez: ¿usar esta como tu llave maestra?'))return;L.master=h;guardar()}
+    if(h!==L.master)return alert('Llave incorrecta.');
+    yo='master';ver=D.teams[0].id;tab='Admin';return pintar();
+  }
+  var acc=L.acc[u];if(!acc)return alert('El administrador aún no te ha dado contraseña.');
+  var mia=(leer('kml_pw')||{})[u], propia=mia&&mia.base===acc;
+  if(await hash(u+c)!==(propia?mia.h:acc))return alert('Contraseña incorrecta.');
+  yo=ver=u;tab='Plantilla';
+  if(propia)return pintar();
+  $('v').innerHTML='<div class="caja"><h2>Cambia tu contraseña</h2><input type="password" id="n1" placeholder="Nueva (mínimo 6)"><input type="password" id="n2" placeholder="Repítela"><button onclick="cambiar()">Guardar contraseña</button></div>';
+}
+async function cambiar(){
+  var a=$('n1').value;if(a.length<6||a!==$('n2').value)return alert('Mínimo 6 caracteres y las dos iguales.');
+  var m=leer('kml_pw')||{};m[yo]={base:L.acc[yo],h:await hash(yo+a)};poner('kml_pw',m);pintar();
+}
+
+function ir(t){tab=t;pintar()}
+function elegir(id){ver=id;pintar()}
+function tabla(cab,filas){return '<table><tr>'+cab.map(function(c){return '<th>'+c+'</th>'}).join('')+'</tr>'+filas.map(function(f){return '<tr><td>'+f.join('</td><td>')+'</td></tr>'}).join('')+'</table>'}
+function clasif(div){
+  var l=D.teams.filter(function(t){return String(t.division||1)===div}).sort(function(a,b){return b.pts-a.pts||(b.gf-b.gc)-(a.gf-a.gc)||b.gf-a.gf});
+  return '<h3>'+(div==='1'?'Primera':'Segunda')+' División</h3>'+tabla(['#','Equipo','PJ','G','E','P','GF','GC','Pts'],l.map(function(t,i){return [i+1,esc(t.name),t.pj,t.pg,t.pe,t.pp,t.gf,t.gc,t.pts]}));
+}
+function grupo(g){
+  return '<h3>Copa: '+esc(g.name)+'</h3>'+tabla(['Equipo','PJ','GF','GC','Pts'],g.teams_data.map(function(t){return [esc(t.name),t.pj,t.gf,t.gc,t.pts]}))+
+  tabla(['Local','Resultado','Visitante'],(g.matches||[]).map(function(m){return [esc(m.local),m.golesL===''?'Pendiente':esc(m.golesL+' - '+m.golesV),esc(m.visitante)]}));
+}
+
+function pintar(){
+  var t=equipo(ver), div=String(t.division||1), adm=yo==='master';
+  var tabs=['Plantilla','Alineación','Partidos','Liga','Copa','Otras','Mercado'];if(adm)tabs.push('Admin');
+  $('top').innerHTML=(t.logo?'<img src="'+esc(t.logo)+'" alt="">':'')+'<h2>'+esc(t.name)+'</h2><b>🪙 '+coins(ver).toLocaleString('es')+' FIFACoins</b>'+
+   (adm?'<select onchange="elegir(this.value)">'+D.teams.map(function(x){return '<option value="'+x.id+'"'+(x.id==ver?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select>':'')+'<button onclick="login()">Cerrar sesión</button>';
+  $('menu').innerHTML=tabs.map(function(n){return '<button class="'+(n===tab?'on':'')+'" onclick="ir(\''+n+'\')">'+n+'</button>'}).join('');
+  var h='', grupos=D.liber_groups||[], mio=function(g){return g.teams_data.some(function(x){return x.name===t.name})};
+  if(tab==='Plantilla')h=tabla(['Jugador','Pos','Media','Edad','Valor','PJ','Goles','Asist.','Am.'],plantilla(ver).map(function(p){return [p.name,p.pos,p.rat,p.age,p.val,p.pj,p.g,p.a,p.ama].map(esc)}));
+  if(tab==='Alineación'){
+    var xi=L.xi[ver]||[], n=0;
+    h='<div class="campo">'+[3,3,4,1].map(function(c){var s='';for(var i=0;i<c;i++,n++){s+='<select onchange="alinear('+n+',this.value)"><option value="">Libre</option>'+plantilla(ver).map(function(p){return '<option value="'+p.id+'"'+(xi[n]==p.id?' selected':'')+'>'+esc(p.pos+' '+p.name)+'</option>'}).join('')+'</select>'}return '<div class="linea">'+s+'</div>'}).join('')+'</div>';
+  }
+  if(tab==='Partidos'){
+    var ps=(D.partidos||[]).filter(function(p){return p.local==ver||p.visitante==ver}).sort(function(a,b){return a.jornada-b.jornada});
+    var no=function(p){return p.golesL===''||p.golesL==null};
+    [['Por jugar',ps.filter(no)],['Jugados',ps.filter(function(p){return !no(p)})]].forEach(function(b){
+      h+='<h3>'+b[0]+'</h3>'+(b[1].length?tabla(['Jornada','Local','Resultado','Visitante'],b[1].map(function(p){return [esc(p.jornada),esc((equipo(p.local)||{}).name),no(p)?'-':esc(p.golesL+' - '+p.golesV),esc((equipo(p.visitante)||{}).name)]})):'<p>No hay partidos aquí.</p>')});
+  }
+  if(tab==='Liga')h=clasif(div);
+  if(tab==='Copa')h=grupos.filter(mio).map(grupo).join('')||'<p>Este equipo no juega la copa.</p>';
+  if(tab==='Otras')h=clasif(div==='1'?'2':'1')+grupos.filter(function(g){return !mio(g)}).map(grupo).join('');
+  if(tab==='Mercado')h=!L.mercado?'<h3>El mercado está cerrado</h3>':tabla(['Jugador','Media','Equipo','Precio',''],D.players.filter(function(p){return dueno(p)!=ver}).sort(function(a,b){return b.rat-a.rat}).map(function(p){return [esc(p.name),esc(p.rat),esc((equipo(dueno(p))||{}).name),precio(p).toLocaleString('es'),'<button onclick="fichar(\''+p.id+'\')">Fichar</button>']}));
+  if(tab==='Admin'&&adm)h='<h3>'+esc(t.name)+'</h3><p><input id="co" type="number" value="'+coins(ver)+'"> <button onclick="ponerCoins()">Guardar FIFACoins</button></p><p><input id="pw" placeholder="Contraseña inicial"> <button onclick="darClave()">Dar contraseña</button> '+(L.acc[ver]?'Ya tiene una.':'Sin contraseña.')+'</p><p><button onclick="mercado()">'+(L.mercado?'Cerrar':'Abrir')+' mercado</button> <button onclick="exportar()">Descargar liga.json</button></p>';
+  $('v').innerHTML=h;
+}
+
+function alinear(i,id){
+  var x=L.xi[ver]||[];
+  if(id)x=x.map(function(v){return v==id?'':v});
+  x[i]=id;L.xi[ver]=x;guardar();pintar();
+}
+function fichar(id){
+  var p=D.players.find(function(x){return x.id==id}), c=precio(p), antes=dueno(p);
+  if(coins(ver)<c)return alert('No hay FIFACoins suficientes.');
+  if(!confirm('¿Fichar a '+p.name+' por '+c.toLocaleString('es')+'?'))return;
+  L.coins[ver]=coins(ver)-c;L.coins[antes]=coins(antes)+c;L.mov[p.id]=ver;guardar();pintar();
+}
+function ponerCoins(){L.coins[ver]=Math.max(0,Number($('co').value)||0);guardar();pintar()}
+async function darClave(){var c=$('pw').value;if(c.length<6)return alert('Mínimo 6 caracteres.');L.acc[ver]=await hash(ver+c);guardar();pintar()}
+function mercado(){L.mercado=!L.mercado;guardar();pintar()}
+function exportar(){L.v=Date.now();guardar();var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L)],{type:'application/json'}));a.download='liga.json';a.click()}
+inicio();
+</script>
+</body>
+</html>
