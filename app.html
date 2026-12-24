@@ -3061,6 +3061,88 @@ document.body.classList.add('fuera');cab();
   ordenar();
 })();
 </script>
+<style>
+#filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:12px}
+#filtros label{display:block;margin-bottom:6px;font-weight:bold}
+#filtros select{width:100%}
+.doble{position:relative;height:26px}
+.doble i{position:absolute;left:0;right:0;top:11px;height:4px;background:#555;border-radius:4px}
+.doble input{position:absolute;left:0;top:0;width:100%;height:26px;margin:0;padding:0!important;border:0!important;background:none!important;pointer-events:none;-webkit-appearance:none;appearance:none}
+.doble input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer}
+.doble input::-moz-range-thumb{pointer-events:auto;width:18px;height:18px;border:0;border-radius:50%;background:var(--accent);cursor:pointer}
+</style>
+<script>
+(function(){
+  // Columnas de la tabla del mercado
+  var RANGOS=[['Edad',4,1],['GRL',3,1],['Precio',12,'any'],['Valoración ⭐',11,'any']];
+  var ORDEN=[['','En venta primero'],['0','Nombre'],['12','Precio'],['3','GRL'],['4','Edad'],['11','Valoración ⭐'],['5','Partidos jugados'],['6','Goles'],['7','Asistencias'],['8','Porterías imbatidas'],['9','Amarillas'],['10','Rojas']];
+  var sel={}, pos='', col='', dir=-1, vx=document.getElementById('vx');
+  function numero(fila,c){
+    var t=fila.cells[c].textContent.trim();
+    if(c===12)return /m/i.test(t)?(parseFloat(t.replace(',','.'))||0)*1e6:Number(t.replace(/\D/g,''))||0;
+    return parseFloat(t.replace(',','.'));
+  }
+  function bonito(n){return (Math.round(n*100)/100).toLocaleString('es')}
+  function opciones(lista,v){return lista.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'}).join('')}
+  function monta(){
+    var tabla=vx.querySelector('table');
+    if(!tabla||document.getElementById('filtros'))return;
+    var cab=tabla.rows[0].cells;
+    if(cab.length<13||cab[3].textContent!=='GRL'||cab[12].textContent!=='Precio')return;
+    var filas=Array.from(tabla.rows).slice(1);
+    filas.forEach(function(f,i){f.dataset.i=i});
+    var caja=document.createElement('div');caja.id='filtros';caja.className='panel';
+    var posiciones=Array.from(new Set(filas.map(function(f){return f.cells[2].textContent.trim().toUpperCase()}))).filter(Boolean).sort();
+    caja.innerHTML='<div><label>Posición</label><select id="f-pos">'+opciones([['','Todas']].concat(posiciones.map(function(p){return [p,p.replace(/[<>&"]/g,'')]})),pos)+'</select></div>';
+    var limites={};
+    RANGOS.forEach(function(r){
+      var c=r[1], v=filas.map(function(f){return numero(f,c)}).filter(function(n){return !isNaN(n)});
+      var min=v.length?Math.min.apply(null,v):0, max=v.length?Math.max.apply(null,v):0;
+      limites[c]=[min,max];
+      var a=sel[c]?sel[c][0]:min, b=sel[c]?sel[c][1]:max;
+      var d=document.createElement('div');
+      var barra=function(x){return '<input type="range" min="'+min+'" max="'+max+'" step="'+r[2]+'" value="'+x+'">'};
+      d.innerHTML='<label>'+r[0]+': <span></span></label><div class="doble"><i></i>'+barra(a)+barra(b)+'</div>';
+      var inputs=d.querySelectorAll('input'), texto=d.querySelector('span');
+      function lee(){
+        var x=Number(inputs[0].value), y=Number(inputs[1].value), lo=Math.min(x,y), hi=Math.max(x,y);
+        texto.textContent=bonito(lo)+' – '+bonito(hi);
+        // Si el rango está completo, no se filtra
+        if(lo<=min&&hi>=max)delete sel[c];else sel[c]=[lo,hi];
+      }
+      inputs.forEach(function(n){n.oninput=function(){lee();aplica()}});
+      lee();caja.appendChild(d);
+    });
+    caja.insertAdjacentHTML('beforeend','<div><label>Ordenar por</label><select id="f-col">'+opciones(ORDEN,col)+'</select></div><div><label>Orden</label><select id="f-dir">'+opciones([['-1','De mayor a menor'],['1','De menor a mayor']],String(dir))+'</select></div><div><label id="f-total"></label><button class="kb" id="f-limpia">Quitar filtros</button></div>');
+    var panel=tabla.parentElement;panel.parentElement.insertBefore(caja,panel);
+    document.getElementById('f-pos').onchange=function(){pos=this.value;aplica()};
+    document.getElementById('f-col').onchange=function(){col=this.value;aplica()};
+    document.getElementById('f-dir').onchange=function(){dir=Number(this.value);aplica()};
+    document.getElementById('f-limpia').onclick=function(){sel={};pos='';col='';dir=-1;caja.remove();monta()};
+    aplica();
+  }
+  function aplica(){
+    var tabla=vx.querySelector('table'), filas=Array.from(tabla.rows).slice(1), total=0;
+    filas.sort(function(a,b){
+      if(col==='')return a.dataset.i-b.dataset.i;
+      var c=Number(col);
+      if(c===0)return dir*a.cells[0].textContent.localeCompare(b.cells[0].textContent);
+      var x=numero(a,c), y=numero(b,c);
+      if(isNaN(x))return isNaN(y)?0:1;
+      if(isNaN(y))return -1;
+      return dir*(x-y);
+    });
+    filas.forEach(function(f){
+      var ok=!pos||f.cells[2].textContent.trim().toUpperCase()===pos;
+      for(var c in sel){var n=numero(f,Number(c));if(!(n>=sel[c][0]&&n<=sel[c][1]))ok=false}
+      f.style.display=ok?'':'none';if(ok)total++;
+      f.parentNode.appendChild(f);
+    });
+    document.getElementById('f-total').textContent=total+' jugadores';
+  }
+  new MutationObserver(monta).observe(vx,{childList:true});
+})();
+</script>
 </body>
 
 </html>
