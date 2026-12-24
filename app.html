@@ -2657,6 +2657,11 @@ body.coach #editor,body.coach #nav,body:not(.coach) .solo-coach,#login-box{displ
             font-size: 22px;
             color: var(--accent);}#vx .marcador.pendiente{color: #888;
             font-size: 16px;}#vx .eq img{display: none;}#vx .centro{min-width: 70px;}
+            .en-venta-row { background: rgba(46, 204, 113, 0.16) !important; border-left: 4px solid #fbdf7e; }
+.badge-venta { background: #fbdf7e; color: #000; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+.btn-venta { position: absolute; bottom: 4px; right: 4px; z-index: 40; font-size: 10px; padding: 3px 7px; border: 0; border-radius: 6px; cursor: pointer; font-weight: bold; }
+.btn-venta.on { background: #2ecc71; color: #000; }
+.btn-venta.off { background: #444; color: #fff; }
 </style>
 <script>
 (function(){
@@ -2791,6 +2796,10 @@ window.resolver=async function(i,si){
 window.coins=function(id,v){L.coins[id]=Math.max(0,num(v));save()};
 window.dar=async function(id){var c=prompt('Contraseña inicial (mínimo 6):');if(!c||c.length<6)return;L.acc[id]=await hash(id+c);save();pinta()};
 window.abrirM=function(){L.mercado=!L.mercado;save();pinta()};
+window.toggleVenta=function(id){
+  if(!yo||yo==='admin')return;
+  var m={};m[id]=!L.ventas[id];cfgSet({ventas:m});
+};
 window.bajar=function(){L.v=Date.now();save();var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L)]));a.download='liga.json';a.click()};
 
 function pinta(){
@@ -2809,17 +2818,23 @@ function pinta(){
     h='<div class="dos"><div class="panel">'+c.innerHTML+'</div><div>'+partidos(lista(d))+'</div></div>';
   }
   if(tab==='mercado'){
-    h=!L.mercado&&yo!=='admin'?'<div class="panel">El mercado está cerrado.</div>':(yo==='admin'?'<p><button class="kb" onclick="abrirM()">'+(L.mercado?'Cerrar':'Abrir')+' mercado</button></p>':'')+'<p><input placeholder="Buscar jugador y pulsar Intro" value="'+esc(q)+'" onchange="pon(\'q\',this.value)"></p><div class="panel"><table><tr>'+['Jugador','Equipo','Pos','GRL','Edad','PJ','G','A','P.I','🟨','🟥','⭐','Precio',''].map(function(a){return '<th>'+a+'</th>'}).join('')+'</tr>'+state.players.filter(function(p){return p.teamId!=yo&&String(p.name).toLowerCase().indexOf(q)>=0}).map(function(p){return '<tr><td>'+[p.name,(T(p.teamId)||{}).name,p.pos,p.rat,p.age,p.pj,p.g,p.a,p.pi,p.ama,p.roj,p.media,p.val].map(esc).join('</td><td>')+'</td><td>'+(yo==='admin'?'':'<button class="kb" onclick="ofertar('+p.id+')">Anotar fichaje</button>')+'</td></tr>'}).join('')+'</table></div>';
+    var listaM=state.players
+      .filter(function(p){return p.teamId!=yo&&String(p.name).toLowerCase().indexOf(q)>=0})
+      .sort(function(a,b){return (L.ventas[b.id]?1:0)-(L.ventas[a.id]?1:0)});
+    var formLibre=yo!=='admin'
+      ?'<div class="panel" style="margin-bottom:15px"><b>Fichar jugador no guardado (Libre)</b><br><input id="lib-nom" placeholder="Nombre del jugador"> <input id="lib-pre" type="number" placeholder="FIFACoins"> <button class="kb" onclick="ofertarLibre()">Enviar oferta</button></div>'
+      :'';
+    h=!L.mercado&&yo!=='admin'?'<div class="panel">El mercado está cerrado.</div>':(yo==='admin'?'<p><button class="kb" onclick="abrirM()">'+(L.mercado?'Cerrar':'Abrir')+' mercado</button></p>':'')+formLibre+'<p><input placeholder="Buscar jugador y pulsar Intro" value="'+esc(q)+'" onchange="pon(\'q\',this.value)"></p><div class="panel"><table><tr>'+['Jugador','Equipo','Pos','GRL','Edad','PJ','G','A','P.I','🟨','🟥','⭐','Precio',''].map(function(a){return '<th>'+a+'</th>'}).join('')+'</tr>'+listaM.map(function(p){var enV=!!L.ventas[p.id];return '<tr class="'+(enV?'en-venta-row':'')+'"><td>'+esc(p.name)+(enV?'<span class="badge-venta">EN VENTA</span>':'')+'</td><td>'+[(T(p.teamId)||{}).name,p.pos,p.rat,p.age,p.pj,p.g,p.a,p.pi,p.ama,p.roj,p.media,p.val].map(esc).join('</td><td>')+'</td><td>'+(yo==='admin'?'':'<button class="kb" onclick="ofertar('+p.id+')">Anotar fichaje</button>')+'</td></tr>'}).join('')+'</table></div>';
   }
   if(tab==='nego'){
-    h='<div class="panel"><h3>Fichajes pendientes</h3><table>'+L.of.map(function(c,i){var o=c.split('|'),p=P(o[2]),a=T(o[1]);return p&&a?'<tr><td>'+esc(a.name)+' quiere a '+esc(p.name)+' ('+esc((T(p.teamId)||{}).name)+')</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>':''}).join('')+'</table><h3>Equipos</h3><table>'+state.teams.map(function(e){return '<tr><td>'+esc(e.name)+'</td><td><input value="'+(L.coins[e.id]||0)+'" onchange="coins(\''+e.id+'\',this.value)"> FIFACoins</td><td><button class="kb" onclick="dar(\''+e.id+'\')">'+(L.acc[e.id]?'Cambiar':'Dar')+' contraseña</button></td></tr>'}).join('')+'</table><p><button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
+    h='<div class="panel"><h3>Fichajes pendientes</h3><table>'+L.of.map(function(c,i){var o=c.split('|'),a=T(o[1]);if(!a)return '';if(o[0]==='LIBRE')return '<tr><td>'+esc(a.name)+' quiere a <b>'+esc(decodeURIComponent(o[2]))+'</b> (LIBRE)</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>';var p=P(o[2]);return p?'<tr><td>'+esc(a.name)+' quiere a '+esc(p.name)+' ('+esc((T(p.teamId)||{}).name)+')</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>':''}).join('')+'</table><p><button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
   }
   v.innerHTML=h;
 }
 window.addEventListener('storage',function(){if(yo==='admin'){loadLocal();render()}});
 // ===== FIREBASE =====
 var F={}, A, A2, DB, ids=[], escuchas=[];
-L.mov={};L.users={};
+L.mov={};L.users={};L.ventas={};
 var correo=function(u){return u+'@liga-kml.app'};
 function fallo(e){alert('Firebase: '+(e.code||e.message))}
 function aplicaMov(){state.players.forEach(function(p){if(L.mov[p.id])p.teamId=Number(L.mov[p.id])})}
@@ -2830,13 +2845,13 @@ var listo=(async function(){
   var cfg={apiKey:"AIzaSyBUTf6x1aEeVyDfRskxaBiPJbydDtRWG4o",authDomain:"liga-kml.firebaseapp.com",projectId:"liga-kml",storageBucket:"liga-kml.firebasestorage.app",messagingSenderId:"355839217074",appId:"1:355839217074:web:7e9519385775d0fba268ab"};
   var app=F.initializeApp(cfg);A=F.getAuth(app);A2=F.getAuth(F.initializeApp(cfg,'altas'));DB=F.getFirestore(app);
   await F.setPersistence(A,F.inMemoryPersistence);await F.setPersistence(A2,F.inMemoryPersistence);
-  await new Promise(function(ok){F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.datos=d.datos||'';recibe();ok();L.coins=d.coins||{};L.mov=d.mov||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);});
+  await new Promise(function(ok){F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.datos=d.datos||'';recibe();ok();L.coins=d.coins||{};L.mov=d.mov||{};L.ventas=d.ventas||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);});
 })();
 listo.catch(fallo);
 function cfgSet(d){return F.setDoc(F.doc(DB,'pub','cfg'),d,{merge:true}).catch(fallo)}
 save=function(){if(yo&&yo!=='admin')F.setDoc(F.doc(DB,'xi',String(yo)),{xi:Array.from(L.xi[yo]||[],function(v){return v||null}),forma:forma}).catch(fallo)};
 var pon0=window.pon;window.pon=function(k,v){pon0(k,v);if(k==='forma')save()};
-function oyeOfertas(q){escuchas.push(F.onSnapshot(q,function(s){ids=[];L.of=[];s.forEach(function(d){var o=d.data();ids.push(d.id);L.of.push('KML|'+o.team+'|'+o.player+'|'+o.precio)});if(tab==='nego')pinta()},fallo))}
+function oyeOfertas(q){escuchas.push(F.onSnapshot(q,function(s){ids=[];L.of=[];s.forEach(function(d){var o=d.data();ids.push(d.id);L.of.push(o.origen==='libre'?'LIBRE|'+o.team+'|'+encodeURIComponent(o.nombre||'')+'|'+o.precio:'KML|'+o.team+'|'+o.player+'|'+o.precio)});if(tab==='nego')pinta()},fallo))}
 window.entrar=async function(){
   var u=$('u').value.trim().toLowerCase(),c=$('c').value;if(!u||!c)return alert('Escribe usuario y contraseña.');
   await listo;
@@ -2872,22 +2887,33 @@ window.dar=async function(id){
 };
 window.coins=function(id,v){var m={};m[id]=Math.max(0,num(v));cfgSet({coins:m})};
 window.abrirM=function(){cfgSet({mercado:!L.mercado})};
+window.ofertarLibre=async function(){
+  var nom=($('lib-nom').value||'').trim(),pre=num($('lib-pre').value);
+  if(!nom)return alert('Escribe el nombre del jugador.');
+  if(pre>(L.coins[yo]||0))return alert('No tienes tantos FIFACoins.');
+  try{await F.addDoc(F.collection(DB,'ofertas'),{team:String(yo),nombre:nom,precio:pre,origen:'libre'});$('lib-nom').value='';$('lib-pre').value='';alert('Oferta por jugador libre enviada.')}catch(e){fallo(e)}
+};
 window.ofertar=async function(id){
   var p=P(id), c=prompt('¿Cuánto ofreces por '+p.name+'?',num(p.val));if(c===null)return;c=num(c);
   if(c>(L.coins[yo]||0))return alert('No tienes tantos FIFACoins.');
   try{await F.addDoc(F.collection(DB,'ofertas'),{team:String(yo),player:id,precio:c});alert('Fichaje anotado. El administrador lo revisará.')}catch(e){fallo(e)}
 };
 window.resolver=async function(i,si){
-  var o=L.of[i].split('|'), b=F.writeBatch(DB);
+  var o=L.of[i].split('|'),b=F.writeBatch(DB),esLibre=o[0]==='LIBRE';
   if(si){
-    var p=P(o[2]),c=num($('pr'+i).value),a=o[1],de=p.teamId,m={},mv={};
+    var c=num($('pr'+i).value),a=o[1],m={},mv={},vt={};
     if((L.coins[a]||0)<c)return alert('El comprador no tiene dinero suficiente.');
-    m[a]=L.coins[a]-c;m[de]=(L.coins[de]||0)+c;mv[p.id]=a;
-    b.set(F.doc(DB,'pub','cfg'),{coins:m,mov:mv},{merge:true});
+    m[a]=L.coins[a]-c;
+    if(esLibre){b.set(F.doc(DB,'pub','cfg'),{coins:m},{merge:true})}
+    else{var p=P(o[2]),de=p.teamId;m[de]=(L.coins[de]||0)+c;mv[p.id]=a;vt[p.id]=false;b.set(F.doc(DB,'pub','cfg'),{coins:m,mov:mv,ventas:vt},{merge:true})}
   }
   b.delete(F.doc(DB,'ofertas',ids[i]));
   try{await b.commit()}catch(e){return fallo(e)}
-  if(si){p.teamId=Number(a);await syncPlayer(p);render()}
+  if(si){
+    if(esLibre){var nuevo={id:Date.now(),teamId:Number(a),name:decodeURIComponent(o[2]),rat:75,pos:'MC',age:'',val:String(c),pj:0,g:0,a:0,pi:0,ama:0,roj:0,img:'',media:'-'};state.players.push(nuevo);await syncPlayer(nuevo)}
+    else{var p2=P(o[2]);p2.teamId=Number(a);await syncPlayer(p2)}
+    render();
+  }
 };
 // ===== DATOS DE LA LIGA EN LA NUBE (las fotos se quedan en data.json) =====
 var base={teams:{},players:{}}, ultimo=null, visto='', subiendo=false;
@@ -2997,6 +3023,17 @@ verXi=async function(){
   $('vx').innerHTML='<p><select onchange="otroXi(this.value)">'+state.teams.map(function(t){return '<option value="'+t.id+'"'+(t.id==id?' selected':'')+'>'+esc(t.name)+'</option>'}).join('')+'</select> Formación: <b>'+f+'</b></p>'+dibujaCampo(d.xi||[],f,id,false);
 };
 document.head.insertAdjacentHTML('beforeend','<style>.cancha{position:relative;height:640px;background:repeating-linear-gradient(#2f7d32 0 64px,#388e3c 64px 128px);border-radius:12px}.cancha .mini{position:absolute;transform:translateX(-50%);width:17%;max-width:92px;min-height:96px}.cancha .mini img{height:50px;max-width:100%}.cancha .mini img.esc,.cancha .mini div:nth-of-type(2){display:none}.suplentes{display:flex;flex-wrap:wrap;gap:8px}</style>');
+window.__kmlVenta = function(card) {
+  if (!yo || yo === 'admin' || tab !== 'teams' || card.querySelector('.btn-venta')) return;
+  var m = (card.getAttribute('onclick') || '').match(/selectP\((-?\d+)\)/);
+  if (!m) return;
+  var pid = m[1], enV = !!L.ventas[pid];
+  var b = document.createElement('button');
+  b.className = 'btn-venta ' + (enV ? 'on' : 'off');
+  b.textContent = enV ? 'EN VENTA ✓' : 'Poner en venta';
+  b.onclick = function(e) { e.stopPropagation(); window.toggleVenta(pid); };
+  card.appendChild(b);
+};
 document.body.classList.add('fuera');cab();
 })();
 </script>
@@ -3018,6 +3055,7 @@ document.body.classList.add('fuera');cab();
       g.forEach(function(c){grid.appendChild(c)});
     });
     sin.forEach(function(c){grid.appendChild(c)});
+    if (window.__kmlVenta) grid.querySelectorAll('.fc-card').forEach(window.__kmlVenta);
     obs.observe(grid,{childList:true});
   }
   ordenar();
