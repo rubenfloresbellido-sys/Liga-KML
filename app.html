@@ -3271,13 +3271,13 @@ function detalle(o){
   return q+' quiere COMPRAR a '+j+' por '+fmt(o.precio)+' FIFACoins';
 }
 function vistos(){return leer('kml_vistos_'+yo)||[]}
-function clave(o){return o.id+':'+o.ts}
+function claveAviso(o){return o.id+':'+o.ts}
 function avisa(){
   var caja=$('aviso');if(caja)caja.remove();
-  var v=vistos(), nuevos=inter.filter(function(o){return v.indexOf(clave(o))<0});if(!nuevos.length)return;
+  var v=vistos(), nuevos=inter.filter(function(o){return v.indexOf(claveAviso(o))<0});if(!nuevos.length)return;
   caja=document.createElement('div');caja.id='aviso';
   caja.innerHTML='<b>🔔 Interés por tus jugadores</b>'+nuevos.slice(0,4).map(function(o){return '<p>'+esc(detalle(o))+'</p>'}).join('')+(nuevos.length>4?'<p>Y '+(nuevos.length-4)+' más.</p>':'')+'<button class="kb">Entendido</button>';
-  caja.querySelector('button').onclick=function(){poner('kml_vistos_'+yo,inter.map(clave));caja.remove()};
+  caja.querySelector('button').onclick=function(){poner('kml_vistos_'+yo,inter.map(claveAviso));caja.remove()};
   document.body.appendChild(caja);
 }
 var dentro2=dentro;dentro=function(id){
