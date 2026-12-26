@@ -1147,6 +1147,7 @@
         }
     </style>
 <style>.fl .mini{flex:1;min-width:0;max-width:92px}.fl .mini img{max-width:100%}</style>
+<style>select.menu-jugador{-webkit-appearance:none;appearance:none;width:auto;max-width:120px;text-overflow:ellipsis;text-align:center;text-align-last:center;cursor:pointer}select.menu-jugador option{background:#222;color:#fff}</style>
 </head>
 
 <body>
@@ -3088,15 +3089,19 @@ window.marcar=async function(pid,que){
   }
 };
 window.__kmlVenta=function(card){
-  if(!yo||yo==='admin'||tab!=='teams'||card.querySelector('.acciones'))return;
+  if(!yo||yo==='admin'||tab!=='teams'||card.querySelector('.menu-jugador'))return;
   var k=(card.getAttribute('onclick')||'').match(/selectP\((-?\d+)\)/);if(!k)return;
   var p=P(k[1]);if(!p||p.teamId!=yo)return;
-  if((L.cedidos||{})[p.id]){var av=document.createElement('div');av.className='acciones';av.textContent='Cedido';card.appendChild(av);return}
-  var m=marca(p), caja=document.createElement('div');caja.className='acciones';caja.onclick=function(e){e.stopPropagation()};
-  [['v',m.v?'En venta ✓':'Vender',m.v],['c',m.c?'Cedible ✓':'Ceder',m.c],['cl',m.cl?'Cláusula '+fmt(m.cl):'Cláusula',m.cl],['lib','Liberar',false]].forEach(function(a){
-    var b=document.createElement('button');b.textContent=a[1];if(a[2])b.className='on';b.onclick=function(){marcar(p.id,a[0])};caja.appendChild(b);
+  var m=marca(p), cedido=(L.cedidos||{})[p.id], s=document.createElement('select');
+  var activo=[m.v?'En venta':'',m.c?'Cedible':'',m.cl?'Cláusula '+fmt(m.cl):''].filter(Boolean);
+  s.className='btn-venta menu-jugador '+(activo.length?'on':'off');
+  s.disabled=!!cedido;
+  [['',cedido?'Cedido':(activo.join(' · ')||'Opciones')+' ▾'],['v',m.v?'Quitar de venta':'Poner en venta'],['c',m.c?'Quitar de cedibles':'Poner para ceder'],['cl',m.cl?'Cambiar o quitar cláusula':'Poner cláusula'],['lib','Liberar jugador']].forEach(function(o,i){
+    var op=new Option(o[1],o[0]);if(!i){op.disabled=true;op.selected=true}s.add(op);
   });
-  card.appendChild(caja);
+  s.onclick=function(e){e.stopPropagation()};
+  s.onchange=function(e){e.stopPropagation();var v=s.value;s.selectedIndex=0;marcar(p.id,v)};
+  card.appendChild(s);
 };
 // --- Mercado del equipo ---
 function filaBoton(p){
