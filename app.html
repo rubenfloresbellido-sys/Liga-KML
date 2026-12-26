@@ -2827,7 +2827,7 @@ function pinta(){
     h=!L.mercado&&yo!=='admin'?'<div class="panel">El mercado está cerrado.</div>':(yo==='admin'?'<p><button class="kb" onclick="abrirM()">'+(L.mercado?'Cerrar':'Abrir')+' mercado</button></p>':'')+formLibre+'<p><input placeholder="Buscar jugador y pulsar Intro" value="'+esc(q)+'" onchange="pon(\'q\',this.value)"></p><div class="panel"><table><tr>'+['Jugador','Equipo','Pos','GRL','Edad','PJ','G','A','P.I','🟨','🟥','⭐','Precio',''].map(function(a){return '<th>'+a+'</th>'}).join('')+'</tr>'+listaM.map(function(p){var enV=!!L.ventas[p.id];return '<tr class="'+(enV?'en-venta-row':'')+'"><td>'+esc(p.name)+(enV?'<span class="badge-venta">EN VENTA</span>':'')+'</td><td>'+[(T(p.teamId)||{}).name,p.pos,p.rat,p.age,p.pj,p.g,p.a,p.pi,p.ama,p.roj,p.media,p.val].map(esc).join('</td><td>')+'</td><td>'+(yo==='admin'?'':'<button class="kb" onclick="ofertar('+p.id+')">Anotar fichaje</button>')+'</td></tr>'}).join('')+'</table></div>';
   }
   if(tab==='nego'){
-    h='<div class="panel"><h3>Fichajes pendientes</h3><table>'+L.of.map(function(c,i){var o=c.split('|'),a=T(o[1]);if(!a)return '';if(o[0]==='LIBRE')return '<tr><td>'+esc(a.name)+' quiere a <b>'+esc(decodeURIComponent(o[2]))+'</b> (LIBRE)</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>';var p=P(o[2]);return p?'<tr><td>'+esc(a.name)+' quiere a '+esc(p.name)+' ('+esc((T(p.teamId)||{}).name)+')</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>':''}).join('')+'</table><p><button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
+    h='<div class="panel"><h3>Fichajes pendientes</h3><table>'+L.of.map(function(c,i){var o=c.split('|'),a=T(o[1]);if(!a)return '';if(o[0]==='LIBRE')return '<tr><td>'+esc(a.name)+' quiere a <b>'+esc(decodeURIComponent(o[2]))+'</b> (LIBRE)</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>';var p=P(o[2]);return p?'<tr><td>'+esc(a.name)+' quiere a '+esc(p.name)+' ('+esc((T(p.teamId)||{}).name)+')</td><td><input id="pr'+i+'" value="'+o[3]+'"></td><td><button class="kb" onclick="resolver('+i+',1)">Aceptar</button> <button class="kb" onclick="resolver('+i+')">Rechazar</button></td></tr>':''}).join('')+'</table><h3>Equipos</h3><table>'+state.teams.map(function(e){return '<tr><td>'+esc(e.name)+'</td><td><input style="width:90px" value="'+(L.coins[e.id]||0)+'" onchange="coins(\''+e.id+'\',this.value)"> FIFACoins</td><td><button class="kb" onclick="dar(\''+e.id+'\')">'+(L.acc[e.id]?'Cambiar':'Dar')+' contraseña</button></td></tr>'}).join('')+'</table><p><button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
   }
   v.innerHTML=h;
 }
@@ -2845,7 +2845,7 @@ var listo=(async function(){
   var cfg={apiKey:"AIzaSyBUTf6x1aEeVyDfRskxaBiPJbydDtRWG4o",authDomain:"liga-kml.firebaseapp.com",projectId:"liga-kml",storageBucket:"liga-kml.firebasestorage.app",messagingSenderId:"355839217074",appId:"1:355839217074:web:7e9519385775d0fba268ab"};
   var app=F.initializeApp(cfg);A=F.getAuth(app);A2=F.getAuth(F.initializeApp(cfg,'altas'));DB=F.getFirestore(app);
   await F.setPersistence(A,F.inMemoryPersistence);await F.setPersistence(A2,F.inMemoryPersistence);
-  await new Promise(function(ok){F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.datos=d.datos||'';recibe();ok();L.coins=d.coins||{};L.mov=d.mov||{};L.ventas=d.ventas||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);});
+  await new Promise(function(ok){F.onSnapshot(F.doc(DB,'pub','cfg'),function(s){var d=s.data()||{};L.datos=d.datos||'';recibe();ok();L.coins=d.coins||{};L.mov=d.mov||{};L.cedidos=d.cedidos||{};L.ventas=d.ventas||{};L.users=L.acc=d.users||{};L.mercado=!!d.mercado;if(yo){render();if(tab==='mercado')pinta()}},fallo);});
 })();
 listo.catch(fallo);
 function cfgSet(d){return F.setDoc(F.doc(DB,'pub','cfg'),d,{merge:true}).catch(fallo)}
@@ -3034,6 +3034,170 @@ window.__kmlVenta = function(card) {
   b.onclick = function(e) { e.stopPropagation(); window.toggleVenta(pid); };
   card.appendChild(b);
 };
+// ===== MERCADO, CLÁUSULAS, CESIONES Y MOVIMIENTOS =====
+var of2=[], marcas={}, marcasOk=false, adminOk=false, sub='comprar', ocupado=false;
+var TIPOS={fichaje:'Fichaje',cesion:'Cesión',liberar:'Liberar',clausula:'Cláusula',libre:'Jugador libre'};
+var ESTADOS={pendiente:'⏳ Esperando confirmación',aceptada:'✅ Aceptado',rechazada:'❌ Rechazado'};
+function norm(d){var o=d.data();o.id=d.id;o.tipo=o.tipo||(o.origen==='libre'?'libre':'fichaje');o.estado=o.estado||'pendiente';o.ts=o.ts||0;return o}
+var dentro1=dentro;dentro=function(id){
+  dentro1(id);
+  var c=F.collection(DB,'ofertas'), consulta=id==='admin'?c:F.query(c,F.where('team','==',String(id)));
+  escuchas.push(F.onSnapshot(consulta,function(s){of2=s.docs.map(norm).sort(function(a,b){return b.ts-a.ts});refresca();auto()},fallo));
+  escuchas.push(F.onSnapshot(F.collection(DB,'marcas'),function(s){marcas={};s.forEach(function(d){marcas[d.id]=d.data().p||{}});marcasOk=true;render();refresca();auto()},fallo));
+};
+function refresca(){if(tab==='mercado'||tab==='nego')pinta()}
+function marca(p){return (marcas[p.teamId]||{})[p.id]||{}}
+function equipoNombre(id){return Number(id)?((T(id)||{}).name||'?'):'Libre'}
+function jugadorNombre(o){return o.nombre||(P(o.player)||{}).name||'?'}
+function miOferta(clave){return of2.find(function(o){return o.id===clave})}
+function pendiente(pid){return of2.some(function(o){return o.estado==='pendiente'&&o.tipo!=='clausula'&&String(o.player)===String(pid)})}
+async function manda(clave,datos){
+  var doc=Object.assign({team:String(yo),estado:'pendiente',ts:Date.now()},datos);
+  try{await F.setDoc(F.doc(DB,'ofertas',clave),doc);return true}catch(e){alert('No se ha podido enviar. Puede que ya tengas una petición pendiente por ese jugador.');return false}
+}
+window.ofertar=async function(id,tipo){
+  var p=P(id);tipo=tipo||'fichaje';if(pendiente(id))return alert('Ya tienes una petición pendiente por este jugador.');
+  var c=prompt((tipo==='cesion'?'¿Cuánto pagas por la cesión de ':'¿Cuánto ofreces por ')+p.name+'?',tipo==='cesion'?0:num(p.val));if(c===null)return;c=num(c);
+  if(c>(L.coins[yo]||0))return alert('No tienes tantos FIFACoins.');
+  if(await manda(yo+'_'+id,{player:p.id,de:p.teamId,precio:c,tipo:tipo}))alert('Petición enviada.');
+};
+window.clausula=async function(id){
+  var p=P(id), c=num(marca(p).cl), clave=yo+'_'+id+'_cl';if(!c)return;
+  if((miOferta(clave)||{}).estado==='pendiente')return;
+  if(c>(L.coins[yo]||0))return alert('No tienes FIFACoins suficientes para la cláusula.');
+  if(confirm('¿Pagar la cláusula de '+p.name+' ('+fmt(c)+')?')&&await manda(clave,{player:p.id,de:p.teamId,precio:c,tipo:'clausula'}))alert('Cláusula pagada. Se aplicará automáticamente, sin que el admin tenga que autorizarla.');
+};
+window.ofertarLibre=async function(){
+  var n=$('lib-nom').value.trim(), c=num($('lib-pre').value);if(!n||!c)return alert('Escribe el nombre y la cantidad.');
+  if(c>(L.coins[yo]||0))return alert('No tienes tantos FIFACoins.');
+  if(await manda(yo+'_L_'+n.toLowerCase().replace(/[\/\s]+/g,'-'),{nombre:n,precio:c,tipo:'libre'})){$('lib-nom').value='';$('lib-pre').value='';alert('Petición enviada.')}
+};
+// --- Botones de las cartas en Plantilla ---
+function guardaMarca(pid,cambio){
+  var m=Object.assign({},marcas[yo]);m[pid]=Object.assign({},m[pid],cambio);
+  F.setDoc(F.doc(DB,'marcas',String(yo)),{p:m}).catch(fallo);
+}
+window.marcar=async function(pid,que){
+  var p=P(pid), m=marca(p);
+  if(que==='v')guardaMarca(pid,{v:!m.v});
+  if(que==='c')guardaMarca(pid,{c:!m.c});
+  if(que==='cl'){var c=prompt('Cláusula de '+p.name+' (0 para quitarla):',m.cl||num(p.val)*2);if(c!==null)guardaMarca(pid,{cl:num(c)})}
+  if(que==='lib'){
+    if(pendiente(pid))return alert('Ya has pedido algo sobre este jugador.');
+    if(confirm('¿Pedir liberar a '+p.name+'? Si el admin acepta, recuperas '+fmt(num(p.val)/2)+' FIFACoins.')&&await manda(yo+'_'+pid,{player:p.id,de:p.teamId,precio:num(p.val)/2,tipo:'liberar'}))alert('Petición enviada al administrador.');
+  }
+};
+window.__kmlVenta=function(card){
+  if(!yo||yo==='admin'||tab!=='teams'||card.querySelector('.acciones'))return;
+  var k=(card.getAttribute('onclick')||'').match(/selectP\((-?\d+)\)/);if(!k)return;
+  var p=P(k[1]);if(!p||p.teamId!=yo)return;
+  if((L.cedidos||{})[p.id]){var av=document.createElement('div');av.className='acciones';av.textContent='Cedido';card.appendChild(av);return}
+  var m=marca(p), caja=document.createElement('div');caja.className='acciones';caja.onclick=function(e){e.stopPropagation()};
+  [['v',m.v?'En venta ✓':'Vender',m.v],['c',m.c?'Cedible ✓':'Ceder',m.c],['cl',m.cl?'Cláusula '+fmt(m.cl):'Cláusula',m.cl],['lib','Liberar',false]].forEach(function(a){
+    var b=document.createElement('button');b.textContent=a[1];if(a[2])b.className='on';b.onclick=function(){marcar(p.id,a[0])};caja.appendChild(b);
+  });
+  card.appendChild(caja);
+};
+// --- Mercado del equipo ---
+function filaBoton(p){
+  if(yo==='admin')return '';
+  if((L.cedidos||{})[p.id])return 'Cedido';
+  var o=miOferta(yo+'_'+p.id), m=marca(p), cl=miOferta(yo+'_'+p.id+'_cl'), h='';
+  if(pendiente(p.id))h='<button class="kb" disabled>⏳ Esperando</button> ';
+  else{
+    h='<button class="kb" onclick="ofertar('+p.id+')">'+(o&&o.estado==='rechazada'?'Volver a intentar':'Anotar fichaje')+'</button> ';
+    if(m.c&&p.teamId)h+='<button class="kb" onclick="ofertar('+p.id+',\'cesion\')">Pedir cesión</button> ';
+  }
+  if(m.cl&&p.teamId)h+=cl&&cl.estado==='pendiente'?'<button class="kb" disabled>⏳ Cláusula pagada</button>':'<button class="kb" onclick="clausula('+p.id+')">Pagar cláusula '+fmt(m.cl)+'</button>';
+  return h;
+}
+window.subMercado=function(s){sub=s;pinta()};
+function mercado2(){
+  var admin=yo==='admin', h='';
+  if(admin)h='<p><button class="kb" onclick="abrirM()">'+(L.mercado?'Cerrar':'Abrir')+' mercado</button></p>';
+  else h='<p class="subs"><button class="kb'+(sub==='comprar'?'':' apagado')+'" onclick="subMercado(\'comprar\')">Comprar</button> <button class="kb'+(sub==='mis'?'':' apagado')+'" onclick="subMercado(\'mis\')">Mis fichajes ('+of2.length+')</button></p>';
+  if(!admin&&sub==='mis'){
+    h+='<div class="panel"><table><tr><th>Jugador</th><th>Tipo</th><th>FIFACoins</th><th>Estado</th></tr>'+of2.map(function(o){return '<tr><td>'+esc(jugadorNombre(o))+'</td><td>'+TIPOS[o.tipo]+'</td><td>'+fmt(o.precio)+'</td><td>'+ESTADOS[o.estado]+'</td></tr>'}).join('')+'</table>'+(of2.length?'':'<p>Todavía no has pedido nada.</p>')+'</div>';
+  }else if(!admin&&!L.mercado)h+='<div class="panel">El mercado está cerrado.</div>';
+  else{
+    var peso=function(p){var m=marca(p);return m.v||m.c||m.cl?1:0};
+    if(!admin)h+='<div class="panel" style="margin-bottom:15px"><b>Fichar jugador libre no registrado</b><br><input id="lib-nom" placeholder="Nombre del jugador"> <input id="lib-pre" type="number" placeholder="FIFACoins"> <button class="kb" onclick="ofertarLibre()">Enviar oferta</button></div>';
+    h+='<p><input placeholder="Buscar jugador y pulsar Intro" value="'+esc(q)+'" onchange="pon(\'q\',this.value)"></p><div class="panel"><table><tr>'+['Jugador','Equipo','Pos','GRL','Edad','PJ','G','A','P.I','🟨','🟥','⭐','Precio',''].map(function(a){return '<th>'+a+'</th>'}).join('')+'</tr>'+
+    state.players.filter(function(p){return p.teamId!=yo&&String(p.name).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return peso(b)-peso(a)}).map(function(p){
+      var m=marca(p), et=(m.v?' 🔥 En venta':'')+(m.c?' 🔁 Cedible':'')+(m.cl?' 🔒 '+fmt(m.cl):'');
+      return '<tr'+(peso(p)?' class="destacado"':'')+'><td>'+[p.name+et,equipoNombre(p.teamId),p.pos,p.rat,p.age,p.pj,p.g,p.a,p.pi,p.ama,p.roj,p.media,p.val].map(esc).join('</td><td>')+'</td><td>'+filaBoton(p)+'</td></tr>';
+    }).join('')+'</table></div>';
+  }
+  $('vx').innerHTML=h;
+}
+// --- Resolver (solo admin) ---
+async function ejecuta(o,precio){
+  var equipo=Number(o.team), cfg={coins:{},mov:{},cedidos:{}}, p;
+  if(o.tipo==='libre'){
+    var pos=prompt('Posición de '+o.nombre+' (POR, DFC, MC, DC...):','MC');if(pos===null)return false;
+    var rat=prompt('Media (GRL):','75');if(rat===null)return false;
+    p={id:Date.now(),teamId:equipo,name:o.nombre,rat:Number(rat)||75,pos:pos.toUpperCase(),age:'',val:String(precio),pj:0,g:0,a:0,pi:0,ama:0,roj:0,img:'',media:'-'};
+  }else{
+    p=P(o.player);
+    if(!p||(o.de!==undefined&&p.teamId!=o.de)){alert(jugadorNombre(o)+' ya no está en ese equipo. Rechaza la petición.');return false}
+  }
+  var origen=o.tipo==='libre'?0:p.teamId;
+  if(o.tipo==='liberar')cfg.coins[equipo]=(L.coins[equipo]||0)+precio;
+  else{
+    if((L.coins[equipo]||0)<precio){alert(equipoNombre(equipo)+' no tiene dinero suficiente.');return false}
+    cfg.coins[equipo]=(L.coins[equipo]||0)-precio;
+    if(origen)cfg.coins[origen]=(L.coins[origen]||0)+precio;
+  }
+  p.teamId=o.tipo==='liberar'?0:equipo;
+  if(o.tipo==='libre')state.players.push(p);
+  cfg.mov[p.id]=String(p.teamId);
+  cfg.cedidos[p.id]=o.tipo==='cesion'?origen:null;
+  var b=F.writeBatch(DB);
+  b.set(F.doc(DB,'pub','cfg'),cfg,{merge:true});
+  b.update(F.doc(DB,'ofertas',o.id),{estado:'aceptada',precio:precio});
+  if(origen){var m=Object.assign({},marcas[origen]);delete m[p.id];b.set(F.doc(DB,'marcas',String(origen)),{p:m})}
+  await b.commit();await syncPlayer(p);return true;
+}
+function estado(o,e){return F.updateDoc(F.doc(DB,'ofertas',o.id),{estado:e})}
+window.decidir=async function(clave,si){
+  var o=miOferta(clave);if(!o||o.estado!=='pendiente'||ocupado)return;ocupado=true;
+  try{if(si)await ejecuta(o,num($('pr-'+clave).value));else await estado(o,'rechazada')}catch(e){fallo(e)}
+  ocupado=false;render();refresca();
+};
+// Las cláusulas se aplican solas en cuanto el admin tiene la web abierta
+async function auto(){
+  if(yo!=='admin'||!adminOk||!marcasOk||ocupado)return;
+  var o=of2.slice().reverse().find(function(x){return x.tipo==='clausula'&&x.estado==='pendiente'});if(!o)return;
+  ocupado=true;var p=P(o.player), c=p?num(marca(p).cl):0;
+  try{
+    if(!p||p.teamId!=o.de||!c||c>o.precio||(L.coins[o.team]||0)<c)await estado(o,'rechazada');else await ejecuta(o,c);
+    ocupado=false;render();refresca();setTimeout(auto,500);
+  }catch(e){ocupado=false;fallo(e)}
+}
+var admin0=arrancaAdmin;arrancaAdmin=async function(){await admin0();adminOk=true;auto()};
+window.devolver=async function(pid){
+  var p=P(pid), dueno=(L.cedidos||{})[pid];if(!p||!dueno||!confirm('¿Devolver a '+p.name+' a '+equipoNombre(dueno)+'?'))return;
+  p.teamId=Number(dueno);var mv={},ce={};mv[pid]=String(dueno);ce[pid]=null;
+  await cfgSet({mov:mv,cedidos:ce});await syncPlayer(p);render();refresca();
+};
+function nego2(){
+  var pend=of2.filter(function(o){return o.estado==='pendiente'}), grupos={};
+  pend.forEach(function(o){(grupos[o.team]=grupos[o.team]||[]).push(o)});
+  var h='<div class="panel"><h3>Movimientos pendientes ('+pend.length+')</h3>'+(Object.keys(grupos).map(function(t){
+    return '<h4>'+esc(equipoNombre(t))+'</h4><table>'+grupos[t].map(function(o){
+      var origen=o.tipo==='libre'?'Libre':equipoNombre(o.de!==undefined?o.de:(P(o.player)||{}).teamId);
+      return '<tr><td><b>'+TIPOS[o.tipo]+'</b></td><td>'+esc(jugadorNombre(o))+' ('+esc(origen)+')</td><td><input style="width:80px" id="pr-'+esc(o.id)+'" value="'+Number(o.precio)+'"></td><td><button class="kb" data-d="1" data-o="'+esc(o.id)+'">Aceptar</button> <button class="kb" data-d="0" data-o="'+esc(o.id)+'">Rechazar</button></td></tr>';
+    }).join('')+'</table>';
+  }).join('')||'<p>No hay nada pendiente.</p>');
+  var ced=Object.keys(L.cedidos||{}).filter(function(i){return L.cedidos[i]&&P(i)});
+  if(ced.length)h+='<h3>Cedidos ahora</h3><table>'+ced.map(function(i){var p=P(i);return '<tr><td>'+esc(p.name)+'</td><td>'+esc(equipoNombre(L.cedidos[i]))+' → '+esc(equipoNombre(p.teamId))+'</td><td><button class="kb" onclick="devolver('+p.id+')">Devolver</button></td></tr>'}).join('')+'</table>';
+  h+='<h3>Historial</h3><table>'+of2.filter(function(o){return o.estado!=='pendiente'}).slice(0,50).map(function(o){return '<tr><td>'+esc(equipoNombre(o.team))+'</td><td>'+TIPOS[o.tipo]+'</td><td>'+esc(jugadorNombre(o))+'</td><td>'+fmt(o.precio)+'</td><td>'+ESTADOS[o.estado]+'</td></tr>'}).join('')+'</table>';
+  h+='<h3>Equipos</h3><table>'+state.teams.map(function(e){return '<tr><td>'+esc(e.name)+'</td><td><input style="width:90px" value="'+(L.coins[e.id]||0)+'" onchange="coins(\''+e.id+'\',this.value)"> FIFACoins</td><td><button class="kb" onclick="dar(\''+e.id+'\')">'+(L.acc[e.id]?'Cambiar':'Dar')+' contraseña</button></td></tr>'}).join('')+'</table><p><button class="kb" onclick="exportarDatos()">Descargar data.json</button></p></div>';
+  $('vx').innerHTML=h;
+  $('vx').querySelectorAll('[data-o]').forEach(function(b){b.onclick=function(){decidir(b.dataset.o,b.dataset.d==='1')}});
+}
+var pinta3=pinta;pinta=function(){if(tab==='mercado')mercado2();else if(tab==='nego'&&yo==='admin')nego2();else pinta3()};
+document.head.insertAdjacentHTML('beforeend','<style>#vx tr.destacado{background:#4a3a00}#vx .kb:disabled,#vx .kb.apagado{opacity:.45}.acciones{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;position:relative;z-index:5}.acciones button{font-size:11px;padding:6px 2px;border-radius:6px;border:1px solid #888;background:#222;color:#fff;cursor:pointer}.acciones button.on{background:var(--accent);color:#000;font-weight:bold}</style>');
 document.body.classList.add('fuera');cab();
 })();
 </script>
